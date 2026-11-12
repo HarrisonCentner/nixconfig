@@ -1,7 +1,5 @@
 {
-  flake.modules.nixos.firewall =
-    { ... }:
-    {
-      networking.firewall.enable = true;
-    };
+  flake.modules.nixos.firewall = _: {
+    networking.firewall.enable = true;
+  };
 }

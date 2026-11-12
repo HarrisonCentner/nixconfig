@@ -1,7 +1,4 @@
-{
-  config,
-  ...
-}:
+_:
 let
   userName = "microvm-agent";
 in

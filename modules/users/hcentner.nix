@@ -1,6 +1,4 @@
-topLevel@{
-  ...
-}:
+topLevel:
 let
   userName = "hcentner";
 

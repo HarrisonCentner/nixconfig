@@ -1,4 +1,4 @@
-{ mkOpSecret, ... }:
+_:
 let
   defaultPort = 2283;
   apiMetricsPort = 8081;

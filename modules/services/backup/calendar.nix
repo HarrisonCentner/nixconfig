@@ -22,7 +22,7 @@
       services.radicale = {
         enable = true;
         package = pkgs.python3.withPackages (ps: [
-          # radicale >=3.5 web plugin API: request_info arg, 4-tuple response
+          # radicale >=3.5 web plugin API: extra get() args, 4-tuple response
           (ps.radicale-infcloud.overridePythonAttrs (old: {
             patches = (old.patches or [ ]) ++ [ ./radicale-infcloud-web-plugin-api.patch ];
           }))

@@ -1,8 +1,4 @@
-{
-  config,
-  ...
-}:
-{
+_: {
   flake = {
     meta.users = {
       root = {

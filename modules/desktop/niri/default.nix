@@ -30,16 +30,6 @@
         (renameDesktopEntryNamed pkgs thunar "thunar" "Thunar")
       ];
 
-      # Battery status and power management
-      services.upower.enable = true;
-      services.power-profiles-daemon.enable = true;
-
-      services.logind.settings.Login = {
-        HandleLidSwitch = "ignore";
-        HandleLidSwitchDocked = "ignore";
-        HandleLidSwitchExternalPower = "ignore";
-      };
-
       # Polkit authentication agent
       security.polkit.enable = true;
       systemd.user.services.polkit-gnome-agent = {
@@ -65,105 +55,109 @@
         ];
       };
       services = {
+        upower.enable = true;
+        power-profiles-daemon.enable = true;
+        logind.settings.Login = {
+          HandleLidSwitch = "ignore";
+          HandleLidSwitchDocked = "ignore";
+          HandleLidSwitchExternalPower = "ignore";
+        };
         gvfs.enable = true;
         udisks2.enable = true;
         tumbler.enable = true;
+        greetd = {
+          enable = true;
+          settings.default_session = {
+            command = "${pkgs.tuigreet}/bin/tuigreet --time --cmd niri-session";
+            user = "greeter";
+          };
+        };
       };
 
       # programs.niri configures the portals; the gtk portal backs the
       # gnome one for interfaces it does not implement
       xdg.portal.extraPortals = [ pkgs.xdg-desktop-portal-gtk ];
 
-      # Login manager
-      services.greetd = {
-        enable = true;
-        settings.default_session = {
-          command = "${pkgs.tuigreet}/bin/tuigreet --time --cmd niri-session";
-          user = "greeter";
-        };
-      };
       security.pam.services.greetd.enableGnomeKeyring = true;
     };
 
-  flake.modules.homeManager.desktop-niri =
-    { ... }:
-    {
-      programs.ghostty.settings.command = "sh -c 'tmux has-session -t main 2>/dev/null && exec tmux new-session -t main \\; new-window || exec tmux new-session -s main'";
+  flake.modules.homeManager.desktop-niri = _: {
+    programs.ghostty.settings.command = "sh -c 'tmux has-session -t main 2>/dev/null && exec tmux new-session -t main \\; new-window || exec tmux new-session -s main'";
 
-      xdg = {
-        mimeApps = {
-          enable = true;
-          defaultApplications."inode/directory" = "thunar.desktop";
-        };
-        desktopEntries = {
-          thunar-settings = {
-            name = "Thunar Preferences";
-            noDisplay = true;
-          };
-          thunar-bulk-rename = {
-            name = "Bulk Rename";
-            noDisplay = true;
-          };
-        };
-      };
-
-      wayland.windowManager.niri = {
+    xdg = {
+      mimeApps = {
         enable = true;
-        # units and portals come from the system-level programs.niri
-        systemd.enable = false;
-        portalPackage = null;
-        settings = {
-          prefer-no-csd = { };
-
-          _children = blockOutFromScreencast [ "(?i)^thunar$" ];
-
-          input = {
-            keyboard = {
-              xkb = {
-                layout = "us";
-                variant = "altgr-intl";
-                options = "caps:swapescape,lv3:rwin_switch";
-              };
-              repeat-rate = 40;
-              repeat-delay = 250;
-            };
-
-            touchpad.natural-scroll = { };
-
-            mouse = {
-              accel-profile = "flat";
-            };
-          };
-
-          switch-events.lid-close.spawn = [
-            "sh"
-            "-c"
-            "noctalia msg session lock && systemctl suspend"
-          ];
-
-          layout = {
-            gaps = 5;
-            focus-ring = {
-              width = 2;
-            };
-          };
-
-          spawn-at-startup = "noctalia";
-        };
+        defaultApplications."inode/directory" = "thunar.desktop";
       };
-
-      services.swayidle = {
-        enable = true;
-        timeouts = [
-          {
-            timeout = 900;
-            command = "noctalia msg session lock";
-          }
-          {
-            timeout = 1800;
-            command = "systemctl suspend";
-          }
-        ];
+      desktopEntries = {
+        thunar-settings = {
+          name = "Thunar Preferences";
+          noDisplay = true;
+        };
+        thunar-bulk-rename = {
+          name = "Bulk Rename";
+          noDisplay = true;
+        };
       };
     };
+
+    wayland.windowManager.niri = {
+      enable = true;
+      # units and portals come from the system-level programs.niri
+      systemd.enable = false;
+      portalPackage = null;
+      settings = {
+        prefer-no-csd = { };
+
+        _children = blockOutFromScreencast [ "(?i)^thunar$" ];
+
+        input = {
+          keyboard = {
+            xkb = {
+              layout = "us";
+              variant = "altgr-intl";
+              options = "caps:swapescape,lv3:rwin_switch";
+            };
+            repeat-rate = 40;
+            repeat-delay = 250;
+          };
+
+          touchpad.natural-scroll = { };
+
+          mouse = {
+            accel-profile = "flat";
+          };
+        };
+
+        switch-events.lid-close.spawn = [
+          "sh"
+          "-c"
+          "noctalia msg session lock && systemctl suspend"
+        ];
+
+        layout = {
+          gaps = 5;
+          focus-ring = {
+            width = 2;
+          };
+        };
+
+        spawn-at-startup = "noctalia";
+      };
+    };
+
+    services.swayidle = {
+      enable = true;
+      timeouts = [
+        {
+          timeout = 900;
+          command = "noctalia msg session lock";
+        }
+        {
+          timeout = 1800;
+          command = "systemctl suspend";
+        }
+      ];
+    };
+  };
 }
