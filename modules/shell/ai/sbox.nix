@@ -38,6 +38,10 @@ in
     };
     systemd.tmpfiles.rules = [ "d /var/tmp/agents 1777 root root -" ];
 
+    # The jail holds the caller's pty without --new-session; TIOCSTI would
+    # let it type into the host shell.
+    boot.kernel.sysctl."dev.tty.legacy_tiocsti" = 0;
+
     services.onepassword-secrets.secrets.ghToken = mkOpSecret {
       service = "github-rwzfs";
       field = "token";
@@ -80,7 +84,6 @@ in
         shareKnownHosts = false;
         allowAudio = false;
         bind = {
-          "$HOME/.config/gh" = { };
           "$HOME/.cache/cargo-target" = { };
           "$HOME/.cache/sccache" = { };
           "$HOME/go/pkg/mod" = { };
@@ -89,6 +92,8 @@ in
           "$HOME/.local/share/gh" = { };
         };
         bindReadOnly = {
+          # config.yml names pager/editor commands the host gh would run.
+          "$HOME/.config/gh" = { };
           "$HOME/.cargo/config.toml" = { };
           # home-manager puts gh extensions here, not under .config/gh.
           "$HOME/.local/share/gh" = { };

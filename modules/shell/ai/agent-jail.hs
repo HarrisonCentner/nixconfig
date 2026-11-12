@@ -8,9 +8,10 @@
 {- | Run @sbox@ with extra binds wired up for AI agent workflows.
 
 Recognises @--readable DIR@, @--writeable DIR@, @--network MODE@,
-@--session-key KEY@, @--tun@, @--gpu@, and @--share@/@--no-share@ (defaulting to
-@--no-share@, so concurrent sessions in one directory get separate
-sandboxes).
+@--session-key KEY@, @--keep-env NAME@, @--tun@, @--gpu@, and
+@--share@/@--no-share@ (defaulting to @--no-share@, so concurrent sessions in
+one directory get separate sandboxes).
+The jail sees only the allowlisted part of the environment (see 'envAllowed').
 Anything else is appended to the inner program command (after the
 @--@), so e.g. @agent-jail --readable /foo --resume X -- claude@ reaches
 @claude@ as @claude --resume X@. When the inner program is @claude@ or
@@ -23,14 +24,14 @@ module Main where
 import Control.Applicative ((<|>))
 import Data.Char (isAlphaNum, isHexDigit)
 import Data.Foldable (asum)
-import Data.List (isPrefixOf, stripPrefix)
+import Data.List (isPrefixOf, isSuffixOf, stripPrefix)
 import Data.Maybe (listToMaybe, mapMaybe)
 import Data.Text qualified as T
 import Data.Text.IO qualified as TIO
 import Options.Applicative qualified as Opt
 import Options.Applicative.Extra (helperWith)
 import System.Directory (canonicalizePath, createDirectoryIfMissing, doesDirectoryExist, getCurrentDirectory)
-import System.Environment (getArgs, lookupEnv)
+import System.Environment (getArgs, getEnvironment, lookupEnv)
 import System.Exit (ExitCode (..), die)
 import System.FilePath (takeFileName)
 import System.Posix.Files (fileExist, fileOwner, getSymbolicLinkStatus, isDirectory)
@@ -50,6 +51,7 @@ data Arg
     | ArgGpu
     | ArgShare Bool
     | ArgSessionKey String
+    | ArgKeepEnv String
     | ArgOther String
 
 -- Wrap each token in a sum so the alternatives are tried per-arg; this
@@ -114,6 +116,14 @@ argParser =
                         , Opt.help "Reuse the /tmp session dir named by KEY"
                         ]
                     )
+            , ArgKeepEnv
+                <$> Opt.strOption
+                    ( mconcat
+                        [ Opt.long "keep-env"
+                        , Opt.metavar "NAME"
+                        , Opt.help "Pass variable NAME (or prefix NAME*) into the sandbox"
+                        ]
+                    )
             , ArgOther <$> Opt.strArgument (Opt.metavar "FWD...")
             ]
 
@@ -131,6 +141,7 @@ contribute = \case
     ArgGpu -> pure (foldMap (\d -> ["--ro-bind", d, d]) ["/sys/dev/char", "/sys/devices"], [])
     ArgShare _ -> pure mempty
     ArgSessionKey _ -> pure mempty
+    ArgKeepEnv _ -> pure mempty
     ArgOther s -> pure ([], [s])
 
 build :: [Arg] -> IO ([String], [String])
@@ -168,6 +179,37 @@ parserInfo =
             , Opt.forwardOptions
             ]
         )
+
+{- | sbox hands its whole environment to the jail and binds whatever
+socket @WAYLAND_DISPLAY@ names, so only these names survive. A trailing
+@*@ makes a pattern a prefix.
+-}
+envAllowlist :: [String]
+envAllowlist =
+    words
+        "PATH HOME USER LOGNAME SHELL GH_TOKEN \
+        \TERM COLORTERM TERM_PROGRAM TERM_PROGRAM_VERSION TERMINFO TERMINFO_DIRS \
+        \TMUX TMUX_PANE NO_COLOR LS_COLORS LSCOLORS \
+        \LANG LANGUAGE LC_* LOCALE_ARCHIVE* TZ TZDIR \
+        \EDITOR VISUAL GIT_EDITOR PAGER LESS LESSKEYIN_SYSTEM \
+        \XDG_RUNTIME_DIR XDG_CONFIG_DIRS XDG_DATA_DIRS \
+        \XDG_CONFIG_HOME XDG_DATA_HOME XDG_STATE_HOME XDG_CACHE_HOME \
+        \__ETC_PROFILE_DONE __NIXOS_SET_ENVIRONMENT_DONE \
+        \__HM_SESS_VARS_SOURCED __HM_ZSH_SESS_VARS_SOURCED \
+        \NIX_* NIXPKGS_CONFIG IN_NIX_SHELL INFOPATH SSL_CERT_FILE \
+        \CC CXX AR AS LD NM RANLIB STRIP OBJCOPY OBJDUMP READELF STRINGS SIZE \
+        \CONFIG_SHELL HOST_PATH SOURCE_DATE_EPOCH PKG_CONFIG* CMAKE_* \
+        \CARGO_* RUST* GOPATH GOROOT GOFLAGS GOPROXY GOPRIVATE GOTOOLCHAIN \
+        \PYTHONPATH LIBCLANG_PATH \
+        \CLAUDE_* ANTHROPIC_* CODEX_* OPENAI_*"
+
+-- | @NIX_CONFIG@ can carry access tokens, so the @NIX_*@ prefix skips it.
+envAllowed :: [String] -> String -> Bool
+envAllowed extra name = name /= "NIX_CONFIG" && any matches (envAllowlist <> extra)
+  where
+    matches pat
+        | "*" `isSuffixOf` pat = init pat `isPrefixOf` name
+        | otherwise = pat == name
 
 bbwrapBind :: BindMode -> FilePath -> IO [String]
 bbwrapBind mode dir = do
@@ -304,14 +346,14 @@ innerCommand rest forwarded extra = case rest of
 @systemd-run --scope@ when the user manager is reachable; otherwise run
 @sbox@ directly so the binary stays usable outside a user session.
 -}
-runSandbox :: [String] -> IO ()
-runSandbox sboxArgs = do
+runSandbox :: [(String, String)] -> [String] -> IO ()
+runSandbox env sboxArgs = do
     runtime <- lookupEnv "XDG_RUNTIME_DIR"
     hasUserBus <- case runtime of
         Nothing -> pure False
         Just xdg -> fileExist (xdg <> "/systemd/private")
     if not hasUserBus
-        then executeFile "sbox" True sboxArgs Nothing
+        then executeFile "sbox" True sboxArgs (Just env)
         else do
             pid <- getProcessID
             let unit = "agent-jail-" <> show pid
@@ -329,7 +371,7 @@ runSandbox sboxArgs = do
                     ]
                         <> sboxArgs
             putStrLn $ "Sandbox scope: " <> unit <> ".scope"
-            executeFile "systemd-run" True args Nothing
+            executeFile "systemd-run" True args (Just env)
 
 main :: IO ()
 main = do
@@ -353,7 +395,9 @@ main = do
             Nothing -> pure []
     (sessionKeyFromProg, sessionArgs) <- agentSession (drop 1 rest <> forwarded)
     tmpBind <- tmpDirBind (sessionKey args <|> sessionKeyFromProg)
-    runSandbox $
+    fromEnv <- maybe [] words <$> lookupEnv "AGENT_JAIL_ENV"
+    env <- filter (envAllowed (fromEnv <> [n | ArgKeepEnv n <- args]) . fst) <$> getEnvironment
+    runSandbox env $
         mconcat
             [ shareArg args
             , worktree

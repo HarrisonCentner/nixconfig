@@ -250,6 +250,19 @@ in
                 "session.99999999-9999-9999-9999-999999999999"
             )
 
+            # Only allowlisted variables cross into the jail, so the compositor
+            # socket sbox would bind for WAYLAND_DISPLAY stays out too.
+            machine.succeed("install -d -o alice /run/xrd && touch /run/xrd/wayland-test")
+            machine.succeed(
+                "runuser -l alice -c "
+                "'cd ~/work/proj && XDG_RUNTIME_DIR=/run/xrd WAYLAND_DISPLAY=wayland-test "
+                "LEAK=1 KEPT_VAR=1 KEPT_FLAG=1 KEPT_PREFIX_A=1 NIX_CONFIG=x GH_TOKEN=t "
+                "AGENT_JAIL_ENV=\"KEPT_VAR KEPT_PREFIX_*\" agent-jail --keep-env KEPT_FLAG -- sh -c \""
+                "printenv WAYLAND_DISPLAY LEAK NIX_CONFIG AGENT_JAIL_ENV | wc -l | grep -qx 0 "
+                "&& printenv KEPT_VAR KEPT_FLAG KEPT_PREFIX_A GH_TOKEN PATH HOME "
+                "&& test ! -e /run/xrd/wayland-test\"'"
+            )
+
             # Blocked network: only `lo` reachable inside the sandbox.
             machine.succeed(
                 "runuser -l alice -c "
