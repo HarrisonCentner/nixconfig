@@ -79,7 +79,7 @@ restore user Secret{..} = do
     uid <- userID <$> getUserEntryForName owner
     gid <- groupID <$> getGroupEntryForName group
     createDirectoryIfMissing True (takeDirectory path)
-    bracket (fdToHandle =<< createFile path fileMode) hClose (\h -> hPutStr h value)
+    bracket (fdToHandle =<< createFile path fileMode) hClose (`hPutStr` value)
     setFileMode path fileMode
     setOwnerAndGroup path uid gid
     putStrLn ("→ " ++ name ++ " restored")

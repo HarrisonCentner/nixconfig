@@ -5,7 +5,9 @@ const load = async (target) => {
   if (loaded.has(target)) return;
   loaded.add(target);
   try {
-    await target.extensions.loadExtension("@extension@", { allowFileAccess: true });
+    await target.extensions.loadExtension("@extension@", {
+      allowFileAccess: true,
+    });
   } catch (error) {
     console.error("vimium-electron:", error.message);
   }

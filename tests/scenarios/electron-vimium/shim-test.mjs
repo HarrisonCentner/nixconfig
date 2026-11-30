@@ -19,10 +19,15 @@ const fakeChrome = (initial = {}) => {
       if (keys == null) return { ...data };
       if (typeof keys === "string") keys = [keys];
       if (Array.isArray(keys)) {
-        return Object.fromEntries(keys.filter((key) => key in data).map((key) => [key, data[key]]));
+        return Object.fromEntries(
+          keys.filter((key) => key in data).map((key) => [key, data[key]]),
+        );
       }
       return Object.fromEntries(
-        Object.entries(keys).map(([key, fallback]) => [key, key in data ? data[key] : fallback]),
+        Object.entries(keys).map(([key, fallback]) => [
+          key,
+          key in data ? data[key] : fallback,
+        ]),
       );
     },
     set: async (items) => {
@@ -54,7 +59,9 @@ const fakeChrome = (initial = {}) => {
       },
       session: {
         get: async () => {
-          throw new Error("Access to storage is not allowed from this context.");
+          throw new Error(
+            "Access to storage is not allowed from this context.",
+          );
         },
       },
       onChanged: {
@@ -91,18 +98,30 @@ const load = (chrome, { background }) => {
   await chrome.storage.sync.set({ a: 1 });
   assert.equal(data["sync:a"], 1);
   assert.deepEqual(plain(await chrome.storage.sync.get("a")), { a: 1 });
-  assert.deepEqual(plain(await chrome.storage.sync.get({ a: 0, b: 2 })), { a: 1, b: 2 });
+  assert.deepEqual(plain(await chrome.storage.sync.get({ a: 0, b: 2 })), {
+    a: 1,
+    b: 2,
+  });
   assert.deepEqual(plain(await chrome.storage.sync.get(null)), { a: 1 });
-  assert.deepEqual(plain(await chrome.storage.local.get("plain")), { plain: 1 });
+  assert.deepEqual(plain(await chrome.storage.local.get("plain")), {
+    plain: 1,
+  });
 
-  const viaCallback = await new Promise((resolve) => chrome.storage.session.get("missing", resolve));
+  const viaCallback = await new Promise((resolve) =>
+    chrome.storage.session.get("missing", resolve),
+  );
   assert.deepEqual(plain(viaCallback), {});
 
   const seen = [];
-  chrome.storage.onChanged.addListener((changes, area) => seen.push([area, Object.keys(changes)]));
+  chrome.storage.onChanged.addListener((changes, area) =>
+    seen.push([area, Object.keys(changes)]),
+  );
   await chrome.storage.session.set({ k: 1 });
   await chrome.storage.local.set({ l: 1 });
-  assert.deepEqual(plain(seen), [["session", ["k"]], ["local", ["l"]]]);
+  assert.deepEqual(plain(seen), [
+    ["session", ["k"]],
+    ["local", ["l"]],
+  ]);
 
   await chrome.storage.sync.clear();
   assert.deepEqual(Object.keys(data).sort(), ["l", "plain", "session:k"]);
@@ -113,7 +132,10 @@ const load = (chrome, { background }) => {
   chrome.webNavigation.onCommitted.addListener(() => {});
   assert.deepEqual(plain(await chrome.bookmarks.getTree()), []);
   assert.equal(chrome.windows.WINDOW_ID_CURRENT, undefined);
-  assert.deepEqual(plain(await chrome.webNavigation.getAllFrames({ tabId: 1 })), [{ frameId: 0 }]);
+  assert.deepEqual(
+    plain(await chrome.webNavigation.getAllFrames({ tabId: 1 })),
+    [{ frameId: 0 }],
+  );
 
   const tabs = chrome.tabs;
   vm.runInContext(shimSource, context);
@@ -138,7 +160,9 @@ const load = (chrome, { background }) => {
   message({ tab: { id: 2 }, frameId: 3 });
   message({});
   const frameIds = async (tabId) =>
-    plain(await chrome.webNavigation.getAllFrames({ tabId })).map((frame) => frame.frameId);
+    plain(await chrome.webNavigation.getAllFrames({ tabId })).map(
+      (frame) => frame.frameId,
+    );
   assert.deepEqual(await frameIds(1), [0, 7]);
   assert.deepEqual(await frameIds(2), [0, 3]);
   assert.deepEqual(await frameIds(9), [0]);

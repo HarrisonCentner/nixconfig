@@ -13,7 +13,7 @@ bypass ends with the unit's timer, on @dns-bypass off@, or at reboot.
 module Main where
 
 import Control.Applicative ((<|>))
-import Control.Monad (unless, when)
+import Control.Monad (join, unless, when)
 import Data.Maybe (isJust)
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -101,7 +101,8 @@ revert = do
     removePathForcibly dropIn
     attempt "systemctl" ["restart", resolved]
     whenM (Tu.testfile savedFile) $ do
-        readMaybe . T.unpack <$> T.readFile savedFile >>= \case
+        contents <- T.readFile savedFile
+        case readMaybe (T.unpack contents) of
             Just saved -> do
                 when (lockdown saved) (attempt "mullvad" ["lockdown-mode", "set", "on"])
                 when (connected saved) (attempt "mullvad" ["connect"])
@@ -162,11 +163,10 @@ commandParser =
         <|> pure on
 
 main :: IO ()
-main = do
-    run <-
+main =
+    join $
         Opt.execParser
             ( Opt.info
                 (commandParser Opt.<**> Opt.helper)
                 (Opt.progDesc "Temporarily resolve via the network's own DNS to get through a captive portal")
             )
-    run

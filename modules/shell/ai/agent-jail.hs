@@ -24,7 +24,7 @@ module Main where
 import Control.Applicative ((<|>))
 import Data.Char (isAlphaNum, isHexDigit)
 import Data.Foldable (asum)
-import Data.List (isPrefixOf, isSuffixOf, stripPrefix)
+import Data.List (find, isPrefixOf, isSuffixOf, stripPrefix)
 import Data.Maybe (listToMaybe, mapMaybe)
 import Data.Text qualified as T
 import Data.Text.IO qualified as TIO
@@ -305,7 +305,7 @@ the dir; a fresh session (or a picker, @--last@, @fork@) stays unkeyed.
 -}
 codexSession :: [String] -> Maybe String
 codexSession rest = case break (== "resume") rest of
-    (_, _ : more) -> listToMaybe (filter isSessionId more)
+    (_, _ : more) -> find isSessionId more
     _ -> Nothing
 
 -- | The kernel's generator, so agent-jail needs no uuid dependency.

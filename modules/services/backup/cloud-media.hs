@@ -205,7 +205,7 @@ without going through @media:@ fails to decrypt and is reported.
 verify :: Config -> IO ()
 verify cfg = do
     listing <- rcloneOut ["lsf", "-R", "--files-only", "b2:" ++ bucketPath cfg]
-    let segments = nub (filter (not . T.null) (concatMap (T.splitOn "/") (T.lines listing)))
+    let segments = nub (concatMap (filter (not . T.null) . T.splitOn "/") (T.lines listing))
     if null segments
         then putStrLn "archive is empty"
         else do

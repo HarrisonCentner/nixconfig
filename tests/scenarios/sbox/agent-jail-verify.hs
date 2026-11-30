@@ -24,13 +24,14 @@ assertCondition :: Condition -> FilePath -> IO ()
 assertCondition c p = do
     ok <- doesPathExist p
     let (respFail, msg) = case c of
-            Exists -> (not ok, (p ++ " should exist inside the sandbox"))
-            Missing -> (ok, (p ++ " should NOT be visible inside the sandbox"))
+            Exists -> (not ok, p ++ " should exist inside the sandbox")
+            Missing -> (ok, p ++ " should NOT be visible inside the sandbox")
     when respFail $ die msg
 
 verifyIsolated :: IO ()
 verifyIsolated = do
-    mapM_ (uncurry assertCondition) $
+    mapM_
+        (uncurry assertCondition)
         -- Sibling dir and its sentinel must be invisible (no allowParent leakage).
         [ (Missing, "/home/alice/work/sibling")
         , (Missing, "/home/alice/work/sibling/sentinel")
@@ -88,7 +89,8 @@ verifyBlocked = do
 
 verifyWorktree :: IO ()
 verifyWorktree = do
-    mapM_ (uncurry assertCondition) $
+    mapM_
+        (uncurry assertCondition)
         -- Main repo's .git is bound (the dynamic --bind injected by agent-jail).
         [ (Exists, "/home/alice/work/proj/.git")
         , -- The main repo's working tree was NOT bound; only .git was. The sentinel

@@ -4,9 +4,7 @@
   "languageserver": {
     "dhall": {
       "command": "dhall-lsp-server",
-      "filetypes": [
-        "dhall"
-      ]
+      "filetypes": ["dhall"]
     },
     "nix": {
       "command": "nixd",
@@ -16,7 +14,13 @@
       "command": "haskell-language-server-wrapper",
       "args": ["--lsp"],
       "filetypes": ["haskell", "lhaskell"],
-      "rootPatterns": ["*.cabal", "stack.yaml", "cabal.project", "package.yaml", "hie.yaml"]
+      "rootPatterns": [
+        "*.cabal",
+        "stack.yaml",
+        "cabal.project",
+        "package.yaml",
+        "hie.yaml"
+      ]
     },
     "clojure": {
       "command": "clojure-lsp",

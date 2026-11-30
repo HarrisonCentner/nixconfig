@@ -5,7 +5,8 @@ const { app, BrowserWindow } = require("electron");
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const press = (contents, keyCode) => {
-  for (const type of ["keyDown", "char", "keyUp"]) contents.sendInputEvent({ type, keyCode });
+  for (const type of ["keyDown", "char", "keyUp"])
+    contents.sendInputEvent({ type, keyCode });
 };
 const poll = async (attempt) => {
   for (let i = 0; i < 40; i++) {
@@ -40,7 +41,9 @@ app.whenReady().then(async () => {
   })()`);
   for (const key of treeitemHint.toLowerCase()) press(contents, key);
   await sleep(500);
-  const treeitemClicked = await contents.executeJavaScript('document.title === "clicked"');
+  const treeitemClicked = await contents.executeJavaScript(
+    'document.title === "clicked"',
+  );
 
   const scrollY = await poll(async () => {
     press(contents, "j");
@@ -48,6 +51,9 @@ app.whenReady().then(async () => {
     return contents.executeJavaScript("window.scrollY");
   });
 
-  fs.writeFileSync(process.env.RESULT, JSON.stringify({ hints, treeitemClicked, scrollY }));
+  fs.writeFileSync(
+    process.env.RESULT,
+    JSON.stringify({ hints, treeitemClicked, scrollY }),
+  );
   app.quit();
 });

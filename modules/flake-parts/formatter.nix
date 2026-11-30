@@ -25,6 +25,15 @@
             enable = true;
             priority = 2;
           };
+          fourmolu.enable = true;
+          hlint.enable = true;
+          biome = {
+            enable = true;
+            settings.formatter = {
+              indentStyle = "space";
+              indentWidth = 2;
+            };
+          };
         };
       };
     };
