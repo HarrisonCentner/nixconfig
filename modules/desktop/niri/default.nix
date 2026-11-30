@@ -27,7 +27,7 @@
         swaybg
         swappy
         brightnessctl
-        (renameDesktopEntryNamed pkgs thunar "thunar" "Thunar")
+        (renameDesktopEntryNamed pkgs pkgs.thunar "thunar" "Thunar")
       ];
 
       # Polkit authentication agent

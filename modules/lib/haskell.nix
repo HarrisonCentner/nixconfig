@@ -1,27 +1,30 @@
-{
-  _module.args.writeHaskellBinWrapped =
+{ lib, config, ... }:
+let
+  compile =
+    pkgs: name:
+    let
+      spec = config.haskellScripts.${name};
+    in
+    pkgs.writers.writeHaskellBin name {
+      ghcArgs = [
+        "-Wall"
+        "-Werror"
+        "-Wmissing-import-lists"
+      ];
+      libraries = lib.unique (
+        lib.optional spec.completions pkgs.haskellPackages.optparse-applicative
+        ++ spec.libraries pkgs.haskellPackages
+      );
+    } (builtins.readFile spec.src);
+
+  wrap =
     pkgs: name:
     {
       env ? { },
       path ? [ ],
-      libraries ? [ ],
-      ...
-    }@opts:
-    source:
+    }:
+    unwrapped:
     let
-      inherit (pkgs) lib;
-
-      unwrapped = pkgs.writers.writeHaskellBin name (
-        builtins.removeAttrs opts [
-          "env"
-          "path"
-          "libraries"
-        ]
-        // {
-          libraries = lib.unique ([ pkgs.haskellPackages.optparse-applicative ] ++ libraries);
-        }
-      ) source;
-
       flags =
         lib.mapAttrsToList (n: v: "--set ${n} ${lib.escapeShellArg v}") env
         ++ lib.optional (path != [ ]) "--prefix PATH : ${lib.makeBinPath path}";
@@ -58,4 +61,62 @@
         '') completionFiles
       );
     };
+in
+{
+  options.haskellScripts = lib.mkOption {
+    default = { };
+    type = lib.types.attrsOf (
+      lib.types.submodule {
+        options = {
+          src = lib.mkOption { type = lib.types.path; };
+          libraries = lib.mkOption {
+            # GHC boot libraries are null in haskellPackages
+            type = lib.types.functionTo (lib.types.listOf (lib.types.nullOr lib.types.package));
+            default = _: [ ];
+          };
+          completions = lib.mkOption {
+            type = lib.types.bool;
+            default = true;
+          };
+        };
+      }
+    );
+  };
+
+  config = {
+    _module.args = {
+      haskellScript = compile;
+
+      wrapHaskellScript =
+        pkgs: name: opts:
+        wrap pkgs name opts (compile pkgs name);
+
+      # callers outside this repo still pass the source inline
+      writeHaskellBinWrapped =
+        pkgs: name:
+        {
+          env ? { },
+          path ? [ ],
+          libraries ? [ ],
+          ...
+        }@opts:
+        source:
+        wrap pkgs name { inherit env path; } (
+          pkgs.writers.writeHaskellBin name (lib.mergeAttrsList [
+            (builtins.removeAttrs opts [
+              "env"
+              "path"
+              "libraries"
+            ])
+            { libraries = lib.unique ([ pkgs.haskellPackages.optparse-applicative ] ++ libraries); }
+          ]) source
+        );
+    };
+
+    perSystem =
+      { pkgs, ... }:
+      {
+        packages = lib.mapAttrs (name: _: compile pkgs name) config.haskellScripts;
+      };
+  };
 }

@@ -3,17 +3,14 @@
     { pkgs, lib, ... }:
     let
       gst = pkgs.gst_all_1;
-      gstPlugins =
-        with gst;
-        with pkgs;
-        [
-          gst-plugins-base
-          gst-plugins-good
-          gst-plugins-bad
-          gst-plugins-ugly
-          gst-libav
-          pipewire
-        ];
+      gstPlugins = with gst; [
+        gst-plugins-base
+        gst-plugins-good
+        gst-plugins-bad
+        gst-plugins-ugly
+        gst-libav
+        pkgs.pipewire
+      ];
       doubletake = pkgs.buildGoModule {
         pname = "doubletake";
         version = "0.4.0-unstable-2026-08-24";
@@ -30,20 +27,23 @@
           "cmd/doubletake-ctl"
           "cmd/doubletake-test-receiver"
         ];
-        nativeBuildInputs = [
-          pkgs.installShellFiles
-          pkgs.makeWrapper
+        nativeBuildInputs = with pkgs; [
+          installShellFiles
+          makeWrapper
         ];
         postInstall = ''
           installManPage man/man1/*.1
           for bin in $out/bin/*; do
             wrapProgram $bin \
               --prefix PATH : ${
-                lib.makeBinPath [
-                  gst.gstreamer
-                  pkgs.pulseaudio
-                  pkgs.xrandr
-                ]
+                lib.makeBinPath (
+                  with pkgs;
+                  [
+                    gst.gstreamer
+                    pulseaudio
+                    xrandr
+                  ]
+                )
               } \
               --prefix GST_PLUGIN_SYSTEM_PATH_1_0 : ${
                 lib.makeSearchPathOutput "lib" "lib/gstreamer-1.0" gstPlugins

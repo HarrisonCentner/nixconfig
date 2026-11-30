@@ -29,23 +29,29 @@
         s.latency = 0.3;
         )
       '';
-      superdirt = pkgs.writeShellScriptBin "superdirt" ''
-        exec ${supercollider}/bin/sclang -l ${sclangConf} ${superdirtBoot}
-      '';
+      superdirt = pkgs.writeShellApplication {
+        name = "superdirt";
+        text = ''
+          exec ${supercollider}/bin/sclang -l ${sclangConf} ${superdirtBoot}
+        '';
+      };
       ghcWithTidal = pkgs.haskellPackages.ghcWithPackages (p: [ p.tidal ]);
       bootTidal = pkgs.runCommand "BootTidal.hs" { } ''
         find ${pkgs.haskellPackages.tidal.data}/share -name BootTidal.hs -exec cp {} $out ';'
         test -s $out
       '';
-      tidal = pkgs.writeShellScriptBin "tidal" ''
-        exec ${ghcWithTidal}/bin/ghci -ghci-script ${bootTidal}
-      '';
+      tidal = pkgs.writeShellApplication {
+        name = "tidal";
+        text = ''
+          exec ${ghcWithTidal}/bin/ghci -ghci-script ${bootTidal}
+        '';
+      };
     in
     {
-      home.packages = [
-        pkgs.godot-mono
+      home.packages = with pkgs; [
+        godot-mono
         (renameDesktopEntry pkgs pkgs.godot-mono "Godot")
-        pkgs.dotnet-sdk_8
+        dotnet-sdk_8
         supercollider
         (renameDesktopEntry pkgs supercollider "SuperCollider")
         superdirt

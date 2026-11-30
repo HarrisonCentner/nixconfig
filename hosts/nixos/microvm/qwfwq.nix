@@ -7,7 +7,12 @@
 let
   flakeModules = config.flake.modules;
   mkQwfwq = n: args: {
-    "hosts/nixos/qwfwq_${toString n}" = microvmLib.mkGuestConfig ({ inherit n flakeModules; } // args);
+    "hosts/nixos/qwfwq_${toString n}" = microvmLib.mkGuestConfig (
+      lib.mergeAttrsList [
+        { inherit n flakeModules; }
+        args
+      ]
+    );
   };
 in
 {

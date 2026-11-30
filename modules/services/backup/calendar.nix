@@ -1,7 +1,12 @@
 { mkOpSecret, ... }:
 {
   flake.modules.nixos.calendar =
-    { config, pkgs, ... }:
+    {
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
     let
       htpasswdFile = "/run/radicale/htpasswd";
     in
@@ -42,10 +47,15 @@
       systemd.services.radicale.serviceConfig = {
         RuntimeDirectory = "radicale";
         RuntimeDirectoryMode = "0700";
-        ExecStartPre = pkgs.writeShellScript "radicale-htpasswd" ''
-          umask 077
-          printf 'hcentner:%s\n' "$(<${config.services.onepassword-secrets.secretPaths.radicalePassword})" > ${htpasswdFile}
-        '';
+        ExecStartPre = lib.getExe (
+          pkgs.writeShellApplication {
+            name = "radicale-htpasswd";
+            text = ''
+              umask 077
+              printf 'hcentner:%s\n' "$(<${config.services.onepassword-secrets.secretPaths.radicalePassword})" > ${htpasswdFile}
+            '';
+          }
+        );
         TemporaryFileSystem = "/";
         BindReadOnlyPaths = [
           "/nix/store"

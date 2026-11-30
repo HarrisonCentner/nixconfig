@@ -48,9 +48,10 @@ in
         opnix-patched
         {
           home-manager = {
-            extraSpecialArgs = specialArgs // {
-              claude-code = inputs.claude-code.packages."x86_64-linux".claude-code;
-            };
+            extraSpecialArgs = lib.mkMerge [
+              specialArgs
+              { claude-code = inputs.claude-code.packages."x86_64-linux".claude-code; }
+            ];
             sharedModules = [
               inputs.sbox.homeManagerModules.sbox
             ];

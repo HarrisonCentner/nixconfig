@@ -15,13 +15,16 @@
           '';
         };
 
-      chromium-novpn = pkgs.writeShellScriptBin "chromium-novpn" ''
-        exec /run/wrappers/bin/mullvad-exclude \
-          ${lib.getExe pkgs.ungoogled-chromium} \
-          --user-data-dir="$HOME/.local/share/chromium-novpn" \
-          --class=chromium-novpn \
-          "$@"
-      '';
+      chromium-novpn = pkgs.writeShellApplication {
+        name = "chromium-novpn";
+        text = ''
+          exec /run/wrappers/bin/mullvad-exclude \
+            ${lib.getExe pkgs.ungoogled-chromium} \
+            --user-data-dir="$HOME/.local/share/chromium-novpn" \
+            --class=chromium-novpn \
+            "$@"
+        '';
+      };
 
       tailscale-ui = mkChromiumApp "tailscale-ui" "https://login.tailscale.com/admin/machines";
 
@@ -32,7 +35,6 @@
       };
     in
     {
-      # programs.firefox.enable = true;
       home.packages = [
         pkgs.ungoogled-chromium
         chromium-novpn
@@ -84,11 +86,4 @@
         ".config/chromium"
       ];
     };
-  # Install extensions on ungoogled-chromium
-  #
-  #  1. Download the latest release from chromium-web-store [here](https://github.com/NeverDecaf/chromium-web-store).
-  #  2. Install the extension as a `.crx` (you might need to download the `.tar` extension and unpack it).
-  #  3. Go to the chromium web store and add the required extension.
-  #
-  #  See extended instructions [here](https://avoidthehack.com/manually-install-extensions-ungoogled-chromium).
 }

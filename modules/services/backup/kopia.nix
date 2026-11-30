@@ -74,63 +74,88 @@ in
         };
         kopiaExec =
           name: args:
-          pkgs.writeShellScript "kopia-${name}" ''
-            export KOPIA_PASSWORD="$(cat ${secretPaths.kopiaPassword})"
-            exec ${pkgs.kopia}/bin/kopia ${args}
-          '';
+          lib.getExe (
+            pkgs.writeShellApplication {
+              name = "kopia-${name}";
+              text = ''
+                KOPIA_PASSWORD="$(cat ${secretPaths.kopiaPassword})"
+                export KOPIA_PASSWORD
+                exec ${pkgs.kopia}/bin/kopia ${args}
+              '';
+            }
+          );
 
         storageArgs = lib.escapeShellArgs [
           "--bucket=${hostName}-backup"
           "--endpoint=${endpoint}"
           "--region=${region}"
         ];
-        initScript = pkgs.writeShellScript "kopia-init" ''
-          set -euo pipefail
-          [ -e "$KOPIA_CONFIG_PATH" ] && exit 0
+        initScript = lib.getExe (
+          pkgs.writeShellApplication {
+            name = "kopia-init";
+            text = ''
+              [ -e "$KOPIA_CONFIG_PATH" ] && exit 0
 
-          export KOPIA_PASSWORD="$(cat ${secretPaths.kopiaPassword})"
-          export AWS_ACCESS_KEY_ID="$(cat ${secretPaths.kopiaKeyId})"
-          export AWS_SECRET_ACCESS_KEY="$(cat ${secretPaths.kopiaAppKey})"
+              KOPIA_PASSWORD="$(cat ${secretPaths.kopiaPassword})"
+              AWS_ACCESS_KEY_ID="$(cat ${secretPaths.kopiaKeyId})"
+              AWS_SECRET_ACCESS_KEY="$(cat ${secretPaths.kopiaAppKey})"
+              export KOPIA_PASSWORD AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY
 
-          kopia=${pkgs.kopia}/bin/kopia
-          # connect fails on an empty bucket, create fails on a populated one
-          "$kopia" repository connect s3 ${storageArgs} \
-            || "$kopia" repository create s3 ${storageArgs}
-        '';
-        backupScript = pkgs.writeShellScript "kopia-backup" ''
-          set -uo pipefail
-          export KOPIA_PASSWORD="$(cat ${secretPaths.kopiaPassword})"
+              kopia=${pkgs.kopia}/bin/kopia
+              # connect fails on an empty bucket, create fails on a populated one
+              "$kopia" repository connect s3 ${storageArgs} \
+                || "$kopia" repository create s3 ${storageArgs}
+            '';
+          }
+        );
+        backupScript = lib.getExe (
+          pkgs.writeShellApplication {
+            name = "kopia-backup";
+            bashOptions = [
+              "nounset"
+              "pipefail"
+            ];
+            text = ''
+              KOPIA_PASSWORD="$(cat ${secretPaths.kopiaPassword})"
+              export KOPIA_PASSWORD
 
-          # a source absent on this host must not fail the whole snapshot
-          present=()
-          for src in ${lib.escapeShellArgs sources}; do
-            if [ -e "$src" ]; then
-              present+=("$src")
-            else
-              echo "kopia-backup: skipping missing source $src"
-            fi
-          done
+              # a source absent on this host must not fail the whole snapshot
+              present=()
+              for src in ${lib.escapeShellArgs sources}; do
+                if [ -e "$src" ]; then
+                  present+=("$src")
+                else
+                  echo "kopia-backup: skipping missing source $src"
+                fi
+              done
 
-          exec ${pkgs.kopia}/bin/kopia snapshot create "''${present[@]}"
-        '';
+              exec ${pkgs.kopia}/bin/kopia snapshot create "''${present[@]}"
+            '';
+          }
+        );
         # make kopia declarative by clearing policy before each run
         ignoreSteps = map (
           source:
           let
             ignores = sourceIgnores source;
           in
-          pkgs.writeShellScript "kopia-ignore-${baseNameOf source}" ''
-            set -euo pipefail
-            [ -e ${lib.escapeShellArg source} ] || exit 0
-            export KOPIA_PASSWORD="$(cat ${secretPaths.kopiaPassword})"
-            kopia=${pkgs.kopia}/bin/kopia
-            "$kopia" policy set ${lib.escapeShellArg source} --clear-ignore
-            ${lib.optionalString (ignores != [ ]) ''
-              "$kopia" policy set ${lib.escapeShellArg source} ${
-                lib.concatMapStringsSep " " (p: "--add-ignore ${lib.escapeShellArg p}") ignores
-              }
-            ''}
-          ''
+          lib.getExe (
+            pkgs.writeShellApplication {
+              name = "kopia-ignore-${baseNameOf source}";
+              text = ''
+                [ -e ${lib.escapeShellArg source} ] || exit 0
+                KOPIA_PASSWORD="$(cat ${secretPaths.kopiaPassword})"
+                export KOPIA_PASSWORD
+                kopia=${pkgs.kopia}/bin/kopia
+                "$kopia" policy set ${lib.escapeShellArg source} --clear-ignore
+                ${lib.optionalString (ignores != [ ]) ''
+                  "$kopia" policy set ${lib.escapeShellArg source} ${
+                    lib.concatMapStringsSep " " (p: "--add-ignore ${lib.escapeShellArg p}") ignores
+                  }
+                ''}
+              '';
+            }
+          )
         ) sources;
       in
       {
@@ -174,10 +199,13 @@ in
               after = [ "network-online.target" ];
               wants = [ "network-online.target" ];
               environment = kopiaEnv;
-              serviceConfig = common // {
-                RemainAfterExit = true;
-                ExecStart = initScript;
-              };
+              serviceConfig = lib.mkMerge [
+                common
+                {
+                  RemainAfterExit = true;
+                  ExecStart = initScript;
+                }
+              ];
             };
 
             kopia-backup = {
@@ -189,16 +217,17 @@ in
               wants = [ "network-online.target" ];
               requires = [ "kopia-init.service" ];
               environment = kopiaEnv;
-              serviceConfig =
+              serviceConfig = lib.mkMerge [
                 common
-                // batch
-                // {
+                batch
+                {
                   ExecStartPre = [
                     (kopiaExec "policy" "policy set --global --compression=zstd")
                   ]
                   ++ ignoreSteps;
                   ExecStart = backupScript;
-                };
+                }
+              ];
             };
 
             kopia-maintenance = {
@@ -210,12 +239,13 @@ in
               wants = [ "network-online.target" ];
               requires = [ "kopia-init.service" ];
               environment = kopiaEnv;
-              serviceConfig =
+              serviceConfig = lib.mkMerge [
                 common
-                // batch
-                // {
+                batch
+                {
                   ExecStart = kopiaExec "maintenance" "maintenance run --full";
-                };
+                }
+              ];
             };
           };
 
@@ -248,8 +278,8 @@ in
         ...
       }:
       {
-        home.packages = with pkgs; [
-          backblaze-b2
+        home.packages = [
+          pkgs.backblaze-b2
         ];
       };
   };

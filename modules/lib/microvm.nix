@@ -30,22 +30,24 @@
       in
       {
         imports =
-          (with flakeModules.nixos; [
+          with flakeModules.nixos;
+          [
             base
             microvm-guest
             root
             microvm-agent
             shell
             openssh
-          ])
+          ]
           ++ nixosModules;
 
         home-manager.users.microvm-agent = {
           imports =
-            (with flakeModules.homeManager; [
+            with flakeModules.homeManager;
+            [
               base
               shell
-            ])
+            ]
             ++ homeManagerModules;
         };
 

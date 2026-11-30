@@ -1,14 +1,28 @@
-{ config, inputs, ... }:
+{
+  config,
+  inputs,
+  haskellScript,
+  ...
+}:
 let
   aiAgentsHm = config.flake.modules.homeManager.ai-agents;
 in
 {
+  haskellScripts.agent-jail-verify = {
+    src = ./agent-jail-verify.hs;
+    completions = false;
+    libraries =
+      hp: with hp; [
+        turtle
+        directory
+      ];
+  };
+
   perSystem =
     {
       pkgs,
       lib,
       system,
-      writeTurtleBin,
       ...
     }:
     lib.optionalAttrs (system == "x86_64-linux") {
@@ -37,10 +51,7 @@ in
 
         agent-jail =
           let
-            verify = writeTurtleBin "agent-jail-verify" {
-              src = ./agent-jail-verify.hs;
-              extraLibraries = with pkgs.haskellPackages; [ directory ];
-            };
+            verify = haskellScript pkgs "agent-jail-verify";
             buildExpression = pkgs.writeText "agent-jail-build.nix" ''
               derivation {
                 name = "agent-jail-untrusted-build";
@@ -94,17 +105,22 @@ in
                 environment.systemPackages = [
                   verify
                   pkgs.git
-                  (pkgs.writeShellScriptBin "agent-jail-build-test" ''
-                    set -eu
-                    result=$(${pkgs.nix}/bin/nix build --impure --no-link \
-                      --print-out-paths --file ${buildExpression})
-                    test "$(cat "$result")" = sandbox-build-ok
-                  '')
+                  (pkgs.writeShellApplication {
+                    name = "agent-jail-build-test";
+                    text = ''
+                      result=$(${pkgs.nix}/bin/nix build --impure --no-link \
+                        --print-out-paths --file ${buildExpression})
+                      test "$(cat "$result")" = sandbox-build-ok
+                    '';
+                  })
                   # Records the command line agent-jail built, in the jail's /tmp
                   # so the session dir it landed in is observable from the host.
-                  (pkgs.writeShellScriptBin "claude" ''
-                    printf '%s\n' "$@" > /tmp/argv
-                  '')
+                  (pkgs.writeShellApplication {
+                    name = "claude";
+                    text = ''
+                      printf '%s\n' "$@" > /tmp/argv
+                    '';
+                  })
                 ];
 
                 systemd.services.test-setup = {

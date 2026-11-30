@@ -3,8 +3,8 @@
     { pkgs, ... }:
     {
       nixpkgs.config.allowUnfree = true;
-      home.packages = with pkgs; [
-        gnome-maps
+      home.packages = [
+        pkgs.gnome-maps
       ];
     };
 }

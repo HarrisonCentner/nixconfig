@@ -9,8 +9,8 @@
   flake.modules.homeManager.library =
     { pkgs, ... }:
     {
-      home.packages = with pkgs; [
-        koreader
+      home.packages = [
+        pkgs.koreader
       ];
 
       xdg.mimeApps = {

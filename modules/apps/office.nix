@@ -1,5 +1,4 @@
 {
-  # tools for standard office tasks
   flake.modules.homeManager.office =
     { pkgs, ... }:
     {

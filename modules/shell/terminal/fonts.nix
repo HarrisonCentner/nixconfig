@@ -14,9 +14,9 @@
             </match>
           '';
         };
-        packages = [
-          pkgs.noto-fonts-cjk-sans
-          pkgs.noto-fonts-cjk-serif
+        packages = with pkgs; [
+          noto-fonts-cjk-sans
+          noto-fonts-cjk-serif
           (appleColorEmoji pkgs)
         ];
       };
@@ -25,8 +25,8 @@
   flake.modules.homeManager.desktop =
     { pkgs, ... }:
     {
-      home.packages = with pkgs; [
-        nerd-fonts.fira-code
+      home.packages = [
+        pkgs.nerd-fonts.fira-code
       ];
     };
 }

@@ -1,3 +1,4 @@
+{ lib, ... }:
 let
   numMicroVMs = 1;
 in
@@ -33,39 +34,41 @@ in
                   content = {
                     type = "btrfs";
                     extraArgs = [ "-f" ];
-                    subvolumes = {
-                      "/root" = {
-                        mountpoint = "/";
-                        mountOptions = [
-                          "compress=zstd"
-                          "noatime"
-                        ];
-                      };
-                      "/home" = {
-                        mountpoint = "/home";
-                        mountOptions = [
-                          "compress=zstd"
-                          "noatime"
-                        ];
-                      };
-                      "/nix" = {
-                        mountpoint = "/nix";
-                        mountOptions = [
-                          "compress=zstd"
-                          "noatime"
-                        ];
-                      };
-                      "/swap" = {
-                        mountpoint = "/.swapvol";
-                        swap.swapfile.size = "32GB";
-                      };
-                    }
-                    // builtins.listToAttrs (
-                      builtins.genList (i: {
-                        name = "/microvm-agent-${toString (i + 1)}";
-                        value = { };
-                      }) numMicroVMs
-                    );
+                    subvolumes = lib.mkMerge [
+                      {
+                        "/root" = {
+                          mountpoint = "/";
+                          mountOptions = [
+                            "compress=zstd"
+                            "noatime"
+                          ];
+                        };
+                        "/home" = {
+                          mountpoint = "/home";
+                          mountOptions = [
+                            "compress=zstd"
+                            "noatime"
+                          ];
+                        };
+                        "/nix" = {
+                          mountpoint = "/nix";
+                          mountOptions = [
+                            "compress=zstd"
+                            "noatime"
+                          ];
+                        };
+                        "/swap" = {
+                          mountpoint = "/.swapvol";
+                          swap.swapfile.size = "32GB";
+                        };
+                      }
+                      (builtins.listToAttrs (
+                        builtins.genList (i: {
+                          name = "/microvm-agent-${toString (i + 1)}";
+                          value = { };
+                        }) numMicroVMs
+                      ))
+                    ];
                   };
                 };
               };

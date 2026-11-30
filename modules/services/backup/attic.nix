@@ -26,10 +26,10 @@
         };
 
         chunking = {
-          nar-size-threshold = 65536; # 64 KiB — chunk NARs above this size
-          min-size = 16384; # 16 KiB
-          avg-size = 65536; # 64 KiB
-          max-size = 262144; # 256 KiB
+          nar-size-threshold = 64 * 1024;
+          min-size = 16 * 1024;
+          avg-size = 64 * 1024;
+          max-size = 256 * 1024;
         };
 
         compression = {

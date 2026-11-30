@@ -2,8 +2,8 @@
   flake.modules.homeManager.shell-host =
     { pkgs, ... }:
     {
-      home.packages = with pkgs; [
-        weathr
+      home.packages = [
+        pkgs.weathr
       ];
       programs = {
         fastfetch = {

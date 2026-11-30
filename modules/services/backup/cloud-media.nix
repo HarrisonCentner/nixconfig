@@ -1,4 +1,4 @@
-{ mkOpSecret, writeHaskellBinWrapped, ... }:
+{ mkOpSecret, wrapHaskellScript, ... }:
 let
   user = "hcentner";
   bucket = "harrison-media-library";
@@ -7,6 +7,17 @@ let
   cacheDir = "/home/${user}/.cache/rclone-cloud-media";
 in
 {
+  haskellScripts.cloud-media = {
+    src = ./cloud-media.hs;
+    libraries =
+      hp: with hp; [
+        turtle
+        directory
+        unix
+        text
+      ];
+  };
+
   flake.modules.nixos.cloud-media =
     {
       config,
@@ -16,13 +27,7 @@ in
     let
       secretPaths = config.services.onepassword-secrets.secretPaths;
 
-      cloud-media = writeHaskellBinWrapped pkgs "cloud-media" {
-        libraries = with pkgs.haskellPackages; [
-          turtle
-          directory
-          unix
-          text
-        ];
+      cloud-media = wrapHaskellScript pkgs "cloud-media" {
         env = {
           CLOUD_MEDIA_BUCKET_PATH = bucket;
           CLOUD_MEDIA_KEY_ID_FILE = secretPaths.cloudMediaKeyId;
@@ -33,11 +38,11 @@ in
           CLOUD_MEDIA_CACHE_DIR = cacheDir;
         };
         # fusermount3 is how rclone mounts without privileges
-        path = [
-          pkgs.rclone
-          pkgs.fuse3
+        path = with pkgs; [
+          rclone
+          fuse3
         ];
-      } (builtins.readFile ./cloud-media.hs);
+      };
     in
     {
       services.onepassword-secrets.secrets = {

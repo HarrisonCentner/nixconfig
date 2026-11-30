@@ -46,7 +46,7 @@ in
     };
 
   flake.modules.nixos.node-exporter =
-    { pkgs, ... }:
+    { pkgs, lib, ... }:
     {
       services.prometheus.exporters.node = {
         enable = true;
@@ -58,13 +58,25 @@ in
       systemd.services.prometheus-node-exporter.serviceConfig = {
         CPUQuota = "25%";
         MemoryMax = "256M";
-        ExecStartPre = "+${pkgs.writeShellScript "rapl-node-exporter-access" ''
-          for f in /sys/class/powercap/*/energy_uj; do
-            [ -e "$f" ] || continue
-            chgrp node-exporter "$f"
-            chmod 0440 "$f"
-          done
-        ''}";
+        ExecStartPre = "+${
+          lib.getExe (
+            pkgs.writeShellApplication {
+              name = "rapl-node-exporter-access";
+              # a counter that cannot be regrouped must not stop the exporter
+              bashOptions = [
+                "nounset"
+                "pipefail"
+              ];
+              text = ''
+                for f in /sys/class/powercap/*/energy_uj; do
+                  [ -e "$f" ] || continue
+                  chgrp node-exporter "$f"
+                  chmod 0440 "$f"
+                done
+              '';
+            }
+          )
+        }";
       };
     };
 }

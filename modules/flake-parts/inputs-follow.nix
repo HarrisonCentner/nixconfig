@@ -1,0 +1,27 @@
+{ lib, rootPath, ... }:
+let
+  lock = builtins.fromJSON (builtins.readFile (rootPath + "/flake.lock"));
+
+  # noctalia keeps its own nixpkgs so its cachix substitutes
+  ownNixpkgs = [ "noctalia" ];
+
+  strays = lib.attrNames (
+    lib.filterAttrs (
+      name: node:
+      !(lib.elem name ownNixpkgs)
+      && builtins.isString node
+      && builtins.isString (lock.nodes.${node}.inputs.nixpkgs or [ ])
+    ) lock.nodes.root.inputs
+  );
+in
+{
+  perSystem =
+    { pkgs, ... }:
+    {
+      checks.inputs-follow-nixpkgs =
+        assert lib.assertMsg (
+          strays == [ ]
+        ) "inputs that bring their own nixpkgs instead of following ours: ${toString strays}";
+        pkgs.runCommand "inputs-follow-nixpkgs" { } "touch $out";
+    };
+}

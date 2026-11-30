@@ -29,9 +29,33 @@
           hlint.enable = true;
           biome = {
             enable = true;
-            settings.formatter = {
-              indentStyle = "space";
-              indentWidth = 2;
+            settings = {
+              formatter = {
+                indentStyle = "space";
+                indentWidth = 2;
+              };
+              linter.rules = {
+                style.useConst = "error";
+                suspicious = {
+                  noVar = "error";
+                  noDoubleEquals = "error";
+                };
+                correctness = {
+                  noUnusedVariables = "error";
+                  noUnusedImports = "error";
+                };
+                security.noGlobalEval = "error";
+              };
+              # injected into other apps, so only failures may reach their console
+              overrides = [
+                {
+                  includes = [ "**/electron-vimium/shim.js" ];
+                  linter.rules.suspicious.noConsole = {
+                    level = "error";
+                    options.allow = [ "error" ];
+                  };
+                }
+              ];
             };
           };
         };

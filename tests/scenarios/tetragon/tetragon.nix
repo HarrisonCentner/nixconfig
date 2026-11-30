@@ -51,11 +51,11 @@ in
             boot.kernelPackages = pkgs.linuxPackages_latest;
             virtualisation.memorySize = 2048;
             services.tetragon.enable = true;
-            environment.systemPackages = [
+            environment.systemPackages = with pkgs; [
               (initModuleFromFile pkgs)
-              pkgs.xz
-              pkgs.zstd
-              pkgs.jq
+              xz
+              zstd
+              jq
             ];
           };
 

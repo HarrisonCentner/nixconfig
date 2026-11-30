@@ -5,7 +5,6 @@
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RecordWildCards #-}
 {-# LANGUAGE StrictData #-}
-{-# OPTIONS_GHC -Wall -Wincomplete-uni-patterns -Wincomplete-record-updates #-}
 
 {- | Repopulate opnix's secrets directory from the 1Password desktop app.
 
@@ -35,7 +34,7 @@ import Numeric (readOct)
 import Options.Applicative qualified as Opt
 import System.Directory (createDirectoryIfMissing)
 import System.Environment (lookupEnv)
-import System.Exit (ExitCode (..), die)
+import System.Exit (ExitCode (ExitFailure, ExitSuccess), die)
 import System.FilePath (takeDirectory)
 import System.IO (hClose, hPutStr)
 import System.Posix.Files (setFileMode, setOwnerAndGroup)

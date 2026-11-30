@@ -3,7 +3,6 @@
 {-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE StrictData #-}
-{-# OPTIONS_GHC -Wall -Wincomplete-uni-patterns -Wincomplete-record-updates #-}
 
 {- | Client-side encrypted media archive on Backblaze B2.
 
@@ -29,7 +28,7 @@ import Data.Text.IO qualified as TIO
 import Options.Applicative qualified as Opt
 import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesPathExist, removePathForcibly)
 import System.Environment (getEnv, setEnv)
-import System.Exit (ExitCode (..), die, exitWith)
+import System.Exit (ExitCode (ExitFailure, ExitSuccess), die, exitWith)
 import System.FilePath (dropTrailingPathSeparator, takeDirectory, takeFileName)
 import System.IO (stderr)
 import System.Posix.Process (executeFile)

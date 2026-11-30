@@ -1,5 +1,15 @@
-{ writeHaskellBinWrapped, ... }:
+{ wrapHaskellScript, ... }:
 {
+  haskellScripts.dns-bypass = {
+    src = ./dns-bypass.hs;
+    libraries =
+      hp: with hp; [
+        directory
+        text
+        turtle
+      ];
+  };
+
   flake.modules.nixos.blocky = {
     key = "nixconfig.modules.services.networking.blocky";
     imports = [
@@ -11,19 +21,15 @@
           ...
         }:
         let
-          dns-bypass = writeHaskellBinWrapped pkgs "dns-bypass" {
-            libraries = with pkgs.haskellPackages; [
-              directory
-              text
-              turtle
-            ];
-            path = [
-              pkgs.curl
-              pkgs.systemd
-              pkgs.xdg-utils
-            ]
-            ++ lib.optional config.services.mullvad-vpn.enable config.services.mullvad-vpn.package;
-          } (builtins.readFile ./dns-bypass.hs);
+          dns-bypass = wrapHaskellScript pkgs "dns-bypass" {
+            path =
+              (with pkgs; [
+                curl
+                systemd
+                xdg-utils
+              ])
+              ++ lib.optional config.services.mullvad-vpn.enable config.services.mullvad-vpn.package;
+          };
         in
         {
           services.blocky = {

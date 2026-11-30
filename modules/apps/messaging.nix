@@ -93,24 +93,23 @@
     in
     {
       nixpkgs.config.allowUnfree = true;
-      home.packages =
-        (with pkgs; [
-          # make slack icon appear
-          hicolor-icon-theme
-        ])
-        ++ [
-          altus
-          protonmail-desktop
-          slack
-          signal-desktop
-          pkgs.teams-for-linux
-          vesktop
-          zoom-us
-          (renameDesktopEntry pkgs altus "WhatsApp")
-          (renameDesktopEntry pkgs pkgs.teams-for-linux "Teams")
-          (renameDesktopEntry pkgs vesktop "Discord")
-          (renameDesktopEntry pkgs zoom-us "Zoom")
-        ];
+      home.packages = [
+        # make slack icon appear
+        pkgs.hicolor-icon-theme
+      ]
+      ++ [
+        altus
+        protonmail-desktop
+        slack
+        signal-desktop
+        pkgs.teams-for-linux
+        vesktop
+        zoom-us
+        (renameDesktopEntry pkgs altus "WhatsApp")
+        (renameDesktopEntry pkgs pkgs.teams-for-linux "Teams")
+        (renameDesktopEntry pkgs vesktop "Discord")
+        (renameDesktopEntry pkgs zoom-us "Zoom")
+      ];
 
       # Shadows the package's entry, whose icon carries a Linux badge.
       xdg.desktopEntries = {

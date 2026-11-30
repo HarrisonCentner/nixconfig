@@ -1,11 +1,10 @@
 {
   flake.modules.homeManager.desktop-gnome =
     { lib, ... }:
-    with lib.hm.gvariant;
+    let
+      inherit (lib.hm.gvariant) mkTuple mkUint32;
+    in
     {
-      # Helpful commands:
-      #    dconf watch /org/gnome/desktop/
-      #    dconf dump /org/gnome/desktop/ | dconf2nix
 
       # Generated via dconf2nix: https://github.com/gvolpe/dconf2nix
       dconf.settings = {

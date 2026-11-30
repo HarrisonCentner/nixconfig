@@ -205,21 +205,24 @@
             }
           ) allPolicies;
 
-          tetraWrapper = pkgs.writeShellScriptBin "tetra" ''
-            args=()
-            has_server=false
-            for arg in "$@"; do
-              if [[ "$arg" == "--server-address" || "$arg" == --server-address=* ]]; then
-                has_server=true
+          tetraWrapper = pkgs.writeShellApplication {
+            name = "tetra";
+            text = ''
+              args=()
+              has_server=false
+              for arg in "$@"; do
+                if [[ "$arg" == "--server-address" || "$arg" == --server-address=* ]]; then
+                  has_server=true
+                fi
+                args+=("$arg")
+              done
+              if [ "$has_server" = false ]; then
+                exec ${cfg.package}/bin/tetra --server-address "${allSettings.server-address}" "''${args[@]}"
+              else
+                exec ${cfg.package}/bin/tetra "''${args[@]}"
               fi
-              args+=("$arg")
-            done
-            if [ "$has_server" = false ]; then
-              exec ${cfg.package}/bin/tetra --server-address "${allSettings.server-address}" "''${args[@]}"
-            else
-              exec ${cfg.package}/bin/tetra "''${args[@]}"
-            fi
-          '';
+            '';
+          };
         in
         {
           options = {

@@ -3,7 +3,6 @@
 {-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE StrictData #-}
-{-# OPTIONS_GHC -Wall -Wincomplete-uni-patterns -Wincomplete-record-updates #-}
 
 {- | Run @sbox@ with extra binds wired up for AI agent workflows.
 
@@ -32,7 +31,7 @@ import Options.Applicative qualified as Opt
 import Options.Applicative.Extra (helperWith)
 import System.Directory (canonicalizePath, createDirectoryIfMissing, doesDirectoryExist, getCurrentDirectory)
 import System.Environment (getArgs, getEnvironment, lookupEnv)
-import System.Exit (ExitCode (..), die)
+import System.Exit (ExitCode (ExitFailure, ExitSuccess), die)
 import System.FilePath (takeFileName)
 import System.Posix.Files (fileExist, fileOwner, getSymbolicLinkStatus, isDirectory)
 import System.Posix.Process (executeFile, getProcessID)

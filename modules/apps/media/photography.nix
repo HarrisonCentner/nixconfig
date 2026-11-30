@@ -7,7 +7,7 @@
         darktable
         gimp
         snapshot
-        (renameDesktopEntry pkgs gimp "GIMP")
+        (renameDesktopEntry pkgs pkgs.gimp "GIMP")
       ];
 
       ephemeralRoot.persist.directories = [

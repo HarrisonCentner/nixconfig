@@ -1,5 +1,16 @@
-{ opnixSecretsDir, writeHaskellBinWrapped, ... }:
+{ opnixSecretsDir, wrapHaskellScript, ... }:
 {
+  haskellScripts.opnix-restore = {
+    src = ./opnix-restore.hs;
+    libraries =
+      hp: with hp; [
+        aeson
+        directory
+        text
+        turtle
+      ];
+  };
+
   flake.modules.nixos.secrets =
     {
       config,
@@ -24,16 +35,14 @@
         )
       );
 
-      opnix-restore = writeHaskellBinWrapped pkgs "opnix-restore" {
-        libraries = with pkgs.haskellPackages; [
-          aeson
-          directory
-          text
-          turtle
-        ];
+      restartSeconds = 30;
+      startLimitBurst = 4;
+      startLimitIntervalSeconds = 600;
+
+      opnix-restore = wrapHaskellScript pkgs "opnix-restore" {
         env.OPNIX_RESTORE_MANIFEST = manifest;
         path = [ pkgs._1password-cli ];
-      } (builtins.readFile ./opnix-restore.hs);
+      };
     in
     {
       services.onepassword-secrets = {
@@ -42,12 +51,18 @@
         outputDir = opnixSecretsDir;
       };
 
+      assertions = [
+        {
+          assertion = startLimitIntervalSeconds > startLimitBurst * restartSeconds;
+          message = "opnix-secrets: the start limit window must outlast its burst of restarts, or the limit never trips";
+        }
+      ];
+
       systemd.services.opnix-secrets = {
-        serviceConfig.RestartSec = lib.mkForce "30s";
+        serviceConfig.RestartSec = lib.mkForce restartSeconds;
         unitConfig = {
-          # window must exceed 4 restarts at 30s spacing or the limit never trips
-          StartLimitIntervalSec = lib.mkForce "10min";
-          StartLimitBurst = lib.mkForce 4;
+          StartLimitIntervalSec = lib.mkForce startLimitIntervalSeconds;
+          StartLimitBurst = lib.mkForce startLimitBurst;
         };
       };
 

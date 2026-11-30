@@ -4,8 +4,8 @@
       { pkgs, ... }:
       {
         home = {
-          packages = with pkgs; [
-            nodejs # required for coc-nvim
+          packages = [
+            pkgs.nodejs # required for coc-nvim
           ];
           sessionVariables.EDITOR = "vim";
           file = {

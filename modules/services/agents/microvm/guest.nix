@@ -27,9 +27,9 @@
         "nodev"
         "nosuid"
       ];
-      environment.systemPackages = [
-        pkgs.cachix
-        pkgs.dconf
+      environment.systemPackages = with pkgs; [
+        cachix
+        dconf
       ];
       programs.dconf.enable = true;
       networking.firewall.enable = lib.mkDefault false;

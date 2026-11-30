@@ -25,8 +25,7 @@
       };
 
       home.packages =
-        with pkgs;
-        [
+        (with pkgs; [
           # unix utilities
           duf
           htop
@@ -48,9 +47,9 @@
           # compression
           ouch
           xz
-        ]
-        ++ lib.optionals stdenv.hostPlatform.isLinux [
-          util-linux
+        ])
+        ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [
+          pkgs.util-linux
         ];
     };
 }

@@ -4,8 +4,8 @@
     { pkgs, ... }:
     {
       nixpkgs.config.allowUnfree = true;
-      home.packages = with pkgs; [
-        spotify
+      home.packages = [
+        pkgs.spotify
       ];
 
       wayland.windowManager.niri.settings._children = blockOutFromScreencast [ "(?i)^spotify$" ];

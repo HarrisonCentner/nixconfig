@@ -137,10 +137,12 @@
       src = inputs.apple-color-emoji;
       dontUnpack = true;
       nativeBuildInputs = [
-        (pkgs.python3.withPackages (p: [
-          p.fonttools
-          p.uharfbuzz
-        ]))
+        (pkgs.python3.withPackages (
+          p: with p; [
+            fonttools
+            uharfbuzz
+          ]
+        ))
       ];
       installPhase = ''
         mkdir -p $out/share/fonts/truetype

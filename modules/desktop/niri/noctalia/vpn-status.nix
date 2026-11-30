@@ -1,4 +1,17 @@
+{ haskellScript, ... }:
 {
+  haskellScripts.net-privacy-status = {
+    src = ./net-privacy-status.hs;
+    completions = false;
+    libraries =
+      hp: with hp; [
+        aeson
+        bytestring
+        text
+        turtle
+      ];
+  };
+
   flake.modules.homeManager.noctalia-shell =
     {
       pkgs,
@@ -12,14 +25,7 @@
       statusTimeoutMs = 35000;
       net-privacy-status =
         let
-          unwrapped = pkgs.writers.writeHaskellBin "net-privacy-status" {
-            libraries = with pkgs.haskellPackages; [
-              aeson
-              bytestring
-              text
-              turtle
-            ];
-          } (builtins.readFile ./net-privacy-status.hs);
+          unwrapped = haskellScript pkgs "net-privacy-status";
         in
         # Plugins run commands via `sh -c`; curl/dig must come from the
         # closure, not the session PATH.

@@ -10,8 +10,8 @@
   flake.modules.homeManager.docker =
     { pkgs, ... }:
     {
-      home.packages = with pkgs; [
-        docker
+      home.packages = [
+        pkgs.docker
       ];
     };
 }

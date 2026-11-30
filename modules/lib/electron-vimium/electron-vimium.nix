@@ -70,6 +70,8 @@ in
       in
       pkgs.runCommand package.name
         {
+          # asar alone would be the argument above
+          # ast-grep-ignore: with-list-items
           nativeBuildInputs = [
             pkgs.asar
             pkgs.jq

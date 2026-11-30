@@ -7,12 +7,12 @@ Usage: @agent-jail-verify {isolated|blocked|worktree}@.
 -}
 module Main where
 
-import Control.Monad (forM_, unless, when)
+import Control.Monad (unless, when)
 import Data.List (isSuffixOf)
 import Data.Text qualified as T
 import System.Directory (doesPathExist, removeFile)
 import System.Environment (getArgs)
-import System.Exit (ExitCode (..), die)
+import System.Exit (ExitCode (ExitFailure, ExitSuccess), die)
 import Turtle qualified as Tu
 
 data Condition
@@ -55,8 +55,6 @@ verifyBlocked = do
     -- /proc/net/dev is the canonical view of interfaces in the current netns.
     -- /sys isn't mounted by sbox, so we can't use /sys/class/net here.
     raw <- readFile "/proc/net/dev"
-    -- Skip the two header lines, then take the first whitespace token of each
-    -- remaining line and strip the trailing ":".
     let ifaces =
             [ take (length name - 1) name
             | line <- drop 2 (lines raw)
@@ -98,7 +96,7 @@ verifyWorktree = do
           (Missing, "/home/alice/work/proj/sentinel-in-main")
         ]
     -- git status works from the worktree, proving the bound .git is usable.
-    (code, out) <- Tu.shellStrict "git status --porcelain" Tu.empty
+    (code, out) <- Tu.procStrict "git" ["status", "--porcelain"] Tu.empty
     case code of
         ExitSuccess -> pure ()
         ExitFailure n ->

@@ -13,7 +13,8 @@
       # so it is absent until opnix-secrets.service has run.
       loadGhToken = ''
         if [ -r ${ghTokenPath} ]; then
-          export GH_TOKEN="$(cat ${ghTokenPath})"
+          GH_TOKEN="$(cat ${ghTokenPath})"
+          export GH_TOKEN
         else
           echo "warning: opnix secrets unavailable (${ghTokenPath}); GH_TOKEN unset" >&2
         fi
@@ -30,12 +31,15 @@
           writeable = lib.concatMapStringsSep " " (p: ''--writeable "$HOME/${p}"'') (dirs ++ files);
         in
         mkCompletionAlias pkgs "agent-jail" (
-          pkgs.writeShellScriptBin name ''
-            ${loadGhToken}
-            ${lib.concatMapStringsSep "\n" (d: ''mkdir -p "$HOME/${d}"'') dirs}
-            ${lib.concatMapStringsSep "\n" (f: ''[ -e "$HOME/${f}" ] || echo '{}' > "$HOME/${f}"'') files}
-            exec agent-jail ${writeable} "$@" -- ${command}
-          ''
+          pkgs.writeShellApplication {
+            inherit name;
+            text = ''
+              ${loadGhToken}
+              ${lib.concatMapStringsSep "\n" (d: ''mkdir -p "$HOME/${d}"'') dirs}
+              ${lib.concatMapStringsSep "\n" (f: ''[ -e "$HOME/${f}" ] || echo '{}' > "$HOME/${f}"'') files}
+              exec agent-jail ${writeable} "$@" -- ${command}
+            '';
+          }
         );
       claudius = mkJail {
         name = "claudius";

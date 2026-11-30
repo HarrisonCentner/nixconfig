@@ -2,15 +2,15 @@
   flake.modules.homeManager.shell =
     { pkgs, ... }:
     {
-      home.packages = with pkgs; [
-        jujutsu
+      home.packages = [
+        pkgs.jujutsu
       ];
 
       programs = {
         gh = {
           enable = true;
-          extensions = with pkgs; [
-            gh-stack
+          extensions = [
+            pkgs.gh-stack
           ];
         };
 

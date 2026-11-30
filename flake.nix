@@ -1,9 +1,6 @@
 {
   description = "Configs for my nixos & nix-darwin systems using dendritic nix.";
 
-  # All inputs with a `nixpkgs` input follow ours; the rest either have no
-  # `nixpkgs` input to follow (flake-parts, import-tree, systems, sbox) or
-  # are non-flake sources (superdirt, vowel, dirt-samples, apple-color-emoji).
   inputs = {
     nixpkgs.url = "https://channels.nixos.org/nixpkgs-unstable/nixexprs.tar.zst";
     nix-darwin = {

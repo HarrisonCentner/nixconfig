@@ -62,6 +62,16 @@ Host configs in `hosts/` compose modules via imports. Hosts with the prefix
 Secrets are fetched from 1Password with
 [opnix](https://github.com/brizzbuzz/opnix). 
 
+### Chromium extensions
+
+ungoogled-chromium has no web store, so extensions are installed by hand:
+
+1. Download the latest release of [chromium-web-store](https://github.com/NeverDecaf/chromium-web-store).
+2. Install it as a `.crx` (you may need to download the `.tar` and unpack it).
+3. Open the Chrome Web Store and add extensions as usual.
+
+Extended instructions are [here](https://avoidthehack.com/manually-install-extensions-ungoogled-chromium).
+
 ## Inspiration
 
 + [Dendritic Nix](https://dendrix.oeiuwq.com/Dendritic.html) @drupol's

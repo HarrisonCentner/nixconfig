@@ -3,10 +3,10 @@
     homeManager.haskell =
       { pkgs, ... }:
       {
-        home.packages = with pkgs; [
-          haskellPackages.cabal-install
-          haskell.compiler.ghc912
-          haskell-language-server
+        home.packages = [
+          pkgs.haskellPackages.cabal-install
+          pkgs.haskell.compiler.ghc912
+          pkgs.haskell-language-server
         ];
       };
   };

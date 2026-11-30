@@ -1,5 +1,5 @@
 {
-  writeHaskellBinWrapped,
+  wrapHaskellScript,
   mkOpSecret,
   opnixSecretsDir,
   ...
@@ -9,6 +9,17 @@ let
 in
 {
   _module.args.ghTokenPath = ghTokenPath;
+
+  haskellScripts.agent-jail = {
+    src = ./agent-jail.hs;
+    libraries =
+      hp: with hp; [
+        turtle
+        directory
+        unix
+        text
+      ];
+  };
 
   flake.modules.nixos.ai-agents = {
     systemd.user.slices.ai-agents = {
@@ -57,14 +68,7 @@ in
       ...
     }:
     let
-      agent-jail = writeHaskellBinWrapped pkgs "agent-jail" {
-        libraries = with pkgs.haskellPackages; [
-          turtle
-          directory
-          unix
-          text
-        ];
-      } (builtins.readFile ./agent-jail.hs);
+      agent-jail = wrapHaskellScript pkgs "agent-jail" { };
     in
     {
       home.packages = [

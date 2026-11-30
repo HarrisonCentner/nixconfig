@@ -29,15 +29,20 @@
           # mDNS/SSDP discovery goes into the tunnel instead of the LAN.
           dispatcherScripts = [
             {
-              source = pkgs.writeShellScript "lan-multicast-route" ''
-                case "$2" in
-                  up) ;;
-                  *) exit 0 ;;
-                esac
-                case "$1" in
-                  en* | eth* | wl*) ${lib.getExe' pkgs.iproute2 "ip"} route replace 224.0.0.0/4 dev "$1" ;;
-                esac
-              '';
+              source = lib.getExe (
+                pkgs.writeShellApplication {
+                  name = "lan-multicast-route";
+                  text = ''
+                    case "''${2-}" in
+                      up) ;;
+                      *) exit 0 ;;
+                    esac
+                    case "''${1-}" in
+                      en* | eth* | wl*) ${lib.getExe' pkgs.iproute2 "ip"} route replace 224.0.0.0/4 dev "$1" ;;
+                    esac
+                  '';
+                }
+              );
             }
           ];
         };
