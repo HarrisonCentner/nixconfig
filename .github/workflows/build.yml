@@ -18,9 +18,11 @@ jobs:
           - host: rwzfs
             os: ubuntu-latest
             attr: nixosConfigurations.rwzfs.config.system.build.toplevel
+            closure: true
           - host: zylphia
             os: ubuntu-latest
             attr: nixosConfigurations.zylphia.config.system.build.toplevel
+            closure: true
           - host: qwfwq_1
             os: ubuntu-latest
             attr: nixosConfigurations.qwfwq_1.config.system.build.toplevel
@@ -51,3 +53,53 @@ jobs:
           purge-last-accessed: 604800
 
       - run: nix build --print-build-logs .#${{ matrix.attr }}
+
+      - if: matrix.closure
+        run: nix shell --inputs-from . nixpkgs#dix -c dix snapshot result > closure-${{ matrix.host }}.json
+
+      - if: matrix.closure
+        uses: actions/upload-artifact@v4
+        with:
+          name: closure-${{ matrix.host }}
+          path: closure-${{ matrix.host }}.json
+
+  closure-size:
+    needs: build
+    if: always() && (github.event_name == 'push' || github.event_name == 'pull_request')
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      # the baseline search walks master's history
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: cachix/install-nix-action@v30
+
+      - uses: nix-community/cache-nix-action@v7
+        with:
+          primary-key: nix-${{ runner.os }}-closure-size-${{ hashFiles('modules/flake-parts/closure-diff.*', 'flake.lock') }}
+          restore-prefixes-first-match: nix-${{ runner.os }}-closure-size-
+          gc-max-store-size-linux: 8G
+          purge: true
+          purge-prefixes: nix-${{ runner.os }}-closure-size-
+          purge-created: 0
+          purge-primary-key: never
+          purge-last-accessed: 604800
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: closure-*
+          path: snapshots
+          merge-multiple: true
+
+      - name: Compare closure sizes
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          nix shell --inputs-from . nixpkgs#dix .#closure-diff -c \
+            closure-diff --repo "$GITHUB_REPOSITORY" --base "$BASE" --threshold 5 rwzfs zylphia
