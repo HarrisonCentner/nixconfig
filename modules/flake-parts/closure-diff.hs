@@ -1,31 +1,32 @@
+{-# LANGUAGE ImportQualifiedPost #-}
 {-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE StrictData #-}
 
 module Main (main) where
 
 import Control.Lens ((&), (.~))
 import Control.Monad (filterM, forM, when)
-import Data.Aeson (FromJSON (parseJSON), eitherDecode, withObject, (.:))
-import qualified Data.ByteString.Lazy.Char8 as BL
-import Data.List (find, intercalate)
+import Data.Aeson (FromJSON (parseJSON), eitherDecodeStrictText, withObject, (.:))
+import Data.List (find)
 import Data.Maybe (isJust, listToMaybe)
-import qualified Data.Text as Text
-import qualified GitHub.Workflow.Command as GH
-import qualified GitHub.Workflow.Command.Annotation.Properties as Annotation
-import qualified Options.Applicative as Opt
-import System.Directory (createDirectoryIfMissing, doesFileExist)
-import System.Environment (lookupEnv)
-import System.Exit (ExitCode (ExitFailure, ExitSuccess), die, exitFailure)
-import System.FilePath ((</>))
-import System.Process (readProcessWithExitCode)
+import Data.Text (Text)
+import Data.Text qualified as T
+import Data.Text.IO qualified as T
+import GitHub.Workflow.Command qualified as GH
+import GitHub.Workflow.Command.Annotation.Properties qualified as Annotation
+import Options.Applicative qualified as Opt
+import System.Exit qualified as Exit
 import Text.Printf (printf)
+import Turtle ((</>))
+import Turtle qualified as Tu
 
 data Options = Options
-    { repo :: String
-    , baseSha :: String
+    { repo :: Text
+    , baseSha :: Text
     , snapshotDir :: FilePath
     , baselineDir :: FilePath
     , threshold :: Double
-    , hosts :: [String]
+    , hosts :: [Text]
     }
 
 optionsParser :: Opt.Parser Options
@@ -64,9 +65,9 @@ instance FromJSON Totals where
     parseJSON = withObject "dix diff" $ \o -> Totals <$> o .: "size_old" <*> o .: "size_new"
 
 data Comparison = Comparison
-    { baselineSha :: String
+    { baselineSha :: Text
     , totals :: Totals
-    , report :: String
+    , report :: Text
     }
 
 data Outcome
@@ -74,56 +75,62 @@ data Outcome
     | NoBaseline
     | Compared Comparison
 
-capture :: String -> [String] -> IO String
+die :: Text -> IO a
+die = Exit.die . T.unpack
+
+capture :: Text -> [Text] -> IO Text
 capture cmd args = do
-    (code, out, err) <- readProcessWithExitCode cmd args ""
+    (code, out, err) <- Tu.procStrictWithErr cmd args Tu.empty
     case code of
-        ExitSuccess -> pure out
-        ExitFailure _ -> die (unwords (cmd : args) ++ " failed:\n" ++ err)
+        Tu.ExitSuccess -> pure out
+        Tu.ExitFailure _ -> die (T.unwords (cmd : args) <> " failed:\n" <> err)
 
-succeeds :: String -> [String] -> IO Bool
+succeeds :: Text -> [Text] -> IO Bool
 succeeds cmd args = do
-    (code, _, _) <- readProcessWithExitCode cmd args ""
-    pure (code == ExitSuccess)
+    (code, _, _) <- Tu.procStrictWithErr cmd args Tu.empty
+    pure (code == Tu.ExitSuccess)
 
-artifactName :: String -> String
-artifactName host = "closure-" ++ host
+artifactName :: Text -> Text
+artifactName host = "closure-" <> host
+
+snapshotFile :: FilePath -> Text -> FilePath
+snapshotFile dir host = dir </> T.unpack (artifactName host <> ".json")
 
 -- | Master runs that uploaded this host's snapshot, newest first, as (run id, commit).
-masterSnapshots :: String -> String -> IO [(String, String)]
+masterSnapshots :: Text -> Text -> IO [(Text, Text)]
 masterSnapshots repository host = do
     out <-
         capture
             "gh"
             [ "api"
             , "--paginate"
-            , "repos/" ++ repository ++ "/actions/artifacts?per_page=100&name=" ++ artifactName host
+            , "repos/" <> repository <> "/actions/artifacts?per_page=100&name=" <> artifactName host
             , "--jq"
             , ".artifacts[] | select(.expired | not) | select(.workflow_run.head_branch == \"master\") | \"\\(.workflow_run.id) \\(.workflow_run.head_sha)\""
             ]
-    pure [(run, sha) | [run, sha] <- map words (lines out)]
+    pure [(run, sha) | [run, sha] <- map T.words (T.lines out)]
 
 -- | The base commit's own snapshot, else the newest one from an ancestor of it.
-findBaseline :: String -> [(String, String)] -> IO (Maybe (String, String))
+findBaseline :: Text -> [(Text, Text)] -> IO (Maybe (Text, Text))
 findBaseline base candidates = case find ((== base) . snd) candidates of
     Just exact -> pure (Just exact)
     Nothing -> listToMaybe <$> filterM (\(_, sha) -> succeeds "git" ["merge-base", "--is-ancestor", sha, base]) candidates
 
-fetchBaseline :: Options -> String -> IO (Maybe (String, FilePath))
+fetchBaseline :: Options -> Text -> IO (Maybe (Text, FilePath))
 fetchBaseline opts host
-    | all (== '0') (baseSha opts) = pure Nothing
+    | T.all (== '0') (baseSha opts) = pure Nothing
     | otherwise = do
         found <- findBaseline (baseSha opts) =<< masterSnapshots (repo opts) host
         forM found $ \(run, sha) -> do
-            let dir = baselineDir opts </> host
-            createDirectoryIfMissing True dir
-            _ <- capture "gh" ["run", "download", run, "--repo", repo opts, "--name", artifactName host, "--dir", dir]
-            pure (sha, dir </> (artifactName host ++ ".json"))
+            let dir = baselineDir opts </> T.unpack host
+            Tu.mktree dir
+            _ <- capture "gh" ["run", "download", run, "--repo", repo opts, "--name", artifactName host, "--dir", T.pack dir]
+            pure (sha, snapshotFile dir host)
 
-compareHost :: Options -> String -> IO Outcome
+compareHost :: Options -> Text -> IO Outcome
 compareHost opts host = do
-    let new = snapshotDir opts </> (artifactName host ++ ".json")
-    built <- doesFileExist new
+    let new = snapshotFile (snapshotDir opts) host
+    built <- Tu.testfile new
     if not built
         then pure NotBuilt
         else do
@@ -131,11 +138,12 @@ compareHost opts host = do
             case baseline of
                 Nothing -> pure NoBaseline
                 Just (sha, old) -> do
-                    json <- capture "dix" ["diff", "--output=json", old, new]
-                    sizes <- either die pure (eitherDecode (BL.pack json))
-                    text <- capture "dix" ["diff", "--color=never", old, new]
-                    let isHeader l = null l || take 3 l `elem` ["<<<", ">>>"]
-                    pure (Compared (Comparison sha sizes (unlines (dropWhile isHeader (lines text)))))
+                    let paths = map T.pack [old, new]
+                    json <- capture "dix" ("diff" : "--output=json" : paths)
+                    sizes <- either Exit.die pure (eitherDecodeStrictText json)
+                    text <- capture "dix" ("diff" : "--color=never" : paths)
+                    let isHeader l = T.null l || T.take 3 l `elem` ["<<<", ">>>"]
+                    pure (Compared (Comparison sha sizes (T.unlines (dropWhile isHeader (T.lines text)))))
 
 growth :: Totals -> Double
 growth (Totals old new)
@@ -146,33 +154,34 @@ tooLarge :: Options -> Outcome -> Bool
 tooLarge opts (Compared c) = growth (totals c) > threshold opts
 tooLarge _ _ = False
 
-humanSize :: Integer -> String
-humanSize bytes = go (fromIntegral (abs bytes) :: Double) (["B", "KiB", "MiB", "GiB", "TiB"] :: [String])
+humanSize :: Integer -> Text
+humanSize bytes = go (fromIntegral (abs bytes) :: Double) (["B", "KiB", "MiB", "GiB", "TiB"] :: [Text])
   where
     sign = if bytes < 0 then "-" else ""
     go n (unit : rest)
         | n >= 1024 && not (null rest) = go (n / 1024) rest
-        | unit == "B" = sign ++ printf "%.0f %s" n unit
-        | otherwise = sign ++ printf "%.1f %s" n unit
-    go n [] = sign ++ show n
+        | unit == "B" = sign <> T.pack (printf "%.0f %s" n unit)
+        | otherwise = sign <> T.pack (printf "%.1f %s" n unit)
+    go n [] = sign <> Tu.repr n
 
-signed :: String -> String
-signed s@('-' : _) = s
-signed s = '+' : s
+signed :: Text -> Text
+signed s
+    | "-" `T.isPrefixOf` s = s
+    | otherwise = "+" <> s
 
-delta :: Totals -> String
+delta :: Totals -> Text
 delta (Totals old new) = signed (humanSize (new - old))
 
-percent :: Totals -> String
-percent sizes = signed (printf "%.2f%%" (growth sizes))
+percent :: Totals -> Text
+percent sizes = signed (T.pack (printf "%.2f%%" (growth sizes)))
 
-row :: Options -> (String, Outcome) -> String
+row :: Options -> (Text, Outcome) -> Text
 row opts (host, outcome) = cells $ case outcome of
     NotBuilt -> [host, "", "", "", "", "", "not built"]
     NoBaseline -> [host, "", "", "", "", "", "no baseline"]
     Compared c@(Comparison _ sizes@(Totals old new) _) ->
         [ host
-        , "`" ++ take 8 (baselineSha c) ++ "`"
+        , "`" <> T.take 8 (baselineSha c) <> "`"
         , humanSize old
         , humanSize new
         , delta sizes
@@ -180,19 +189,19 @@ row opts (host, outcome) = cells $ case outcome of
         , if tooLarge opts outcome then "❌" else "✅"
         ]
   where
-    cells xs = "| " ++ intercalate " | " xs ++ " |"
+    cells xs = "| " <> T.intercalate " | " xs <> " |"
 
-details :: (String, Outcome) -> String
+details :: (Text, Outcome) -> Text
 details (host, Compared c) =
-    unlines ["<details><summary>" ++ host ++ "</summary>", "", "```", report c ++ "```", "", "</details>"]
+    T.unlines ["<details><summary>" <> host <> "</summary>", "", "```", report c <> "```", "", "</details>"]
 details _ = ""
 
-markdown :: Options -> [(String, Outcome)] -> String
+markdown :: Options -> [(Text, Outcome)] -> Text
 markdown opts outcomes =
-    unlines $
+    T.unlines $
         [ "## Closure size"
         , ""
-        , printf "Base `%s`; fails above +%g%%." (take 8 (baseSha opts)) (threshold opts)
+        , T.pack (printf "Base `%s`; fails above +%g%%." (T.take 8 (baseSha opts)) (threshold opts))
         , ""
         , "| Host | Baseline | Old | New | Δ | Δ% | |"
         , "|---|---|--:|--:|--:|--:|---|"
@@ -201,21 +210,21 @@ markdown opts outcomes =
             ++ [""]
             ++ map details outcomes
 
-annotate :: Options -> (String, Outcome) -> IO ()
+annotate :: Options -> (Text, Outcome) -> IO ()
 annotate opts (host, outcome) = case outcome of
     NotBuilt -> emit GH.warning "not built"
     NoBaseline -> emit GH.warning "no baseline snapshot found"
     Compared c@(Comparison _ sizes@(Totals old new) _)
-        | tooLarge opts outcome -> emit GH.error (change ++ printf ", over the +%g%% limit" (threshold opts))
+        | tooLarge opts outcome -> emit GH.error (change <> T.pack (printf ", over the +%g%% limit" (threshold opts)))
         | otherwise -> emit GH.notice change
       where
-        change = printf "%s → %s (%s, %s) vs %s" (humanSize old) (humanSize new) (delta sizes) (percent sizes) (take 8 (baselineSha c))
+        change = T.pack (printf "%s → %s (%s, %s) vs %s" (humanSize old) (humanSize new) (delta sizes) (percent sizes) (T.take 8 (baselineSha c)))
   where
-    emit :: (GH.ToCommand a, Annotation.HasProperties a) => (GH.Message -> a) -> String -> IO ()
+    emit :: (GH.ToCommand a, Annotation.HasProperties a) => (GH.Message -> a) -> Text -> IO ()
     emit level message =
         GH.executeCommand $
-            level (GH.Message (Text.pack message))
-                & Annotation.annotationProperties .~ Annotation.Properties (Just (Text.pack ("Closure size " ++ host))) Nothing
+            level (GH.Message message)
+                & Annotation.annotationProperties .~ Annotation.Properties (Just ("Closure size " <> host)) Nothing
 
 main :: IO ()
 main = do
@@ -229,8 +238,8 @@ main = do
                 )
             )
     outcomes <- forM (hosts opts) $ \host -> (,) host <$> compareHost opts host
-    summary <- lookupEnv "GITHUB_STEP_SUMMARY"
-    maybe putStr appendFile summary (markdown opts outcomes)
-    inActions <- isJust <$> lookupEnv "GITHUB_ACTIONS"
+    summary <- Tu.need "GITHUB_STEP_SUMMARY"
+    maybe T.putStr (T.appendFile . T.unpack) summary (markdown opts outcomes)
+    inActions <- isJust <$> Tu.need "GITHUB_ACTIONS"
     when inActions $ mapM_ (annotate opts) outcomes
-    when (any (tooLarge opts . snd) outcomes) exitFailure
+    when (any (tooLarge opts . snd) outcomes) Exit.exitFailure

@@ -1,22 +1,24 @@
+{-# LANGUAGE ImportQualifiedPost #-}
 {-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE StrictData #-}
 
 module Main (main) where
 
 import Control.Concurrent.Async (concurrently)
 import Control.Monad (unless, when)
-import Data.Aeson (eitherDecode)
-import qualified Data.ByteString.Lazy.Char8 as BL
+import Data.Aeson (eitherDecodeStrictText)
 import Data.Foldable (for_)
-import Data.List (isSuffixOf)
-import qualified Data.Map.Strict as Map
-import qualified Data.Set as Set
-import qualified Options.Applicative as Opt
-import System.Exit (ExitCode (ExitFailure, ExitSuccess), die, exitSuccess, exitWith)
-import System.FilePath (takeFileName)
-import System.Process (rawSystem, readProcessWithExitCode)
+import Data.Map.Strict qualified as Map
+import Data.Set qualified as Set
+import Data.Text (Text)
+import Data.Text qualified as T
+import Data.Text.IO qualified as T
+import Options.Applicative qualified as Opt
+import System.Exit qualified as Exit
+import Turtle qualified as Tu
 
 data Options = Options
-    { baseRevset :: String
+    { baseRevset :: Text
     , dryRun :: Bool
     }
 
@@ -36,20 +38,27 @@ optionsParser =
             )
 
 -- | Root label ("host:rwzfs", "check:statix") to derivation path, or Nothing if it does not evaluate.
-type Roots = Map.Map String (Maybe FilePath)
+type Roots = Map.Map Text (Maybe Text)
 
-capture :: String -> [String] -> IO String
+die :: Text -> IO a
+die = Exit.die . T.unpack
+
+capture :: Text -> [Text] -> IO Text
 capture cmd args = do
-    (code, out, err) <- readProcessWithExitCode cmd args ""
+    (code, out, err) <- Tu.procStrictWithErr cmd args Tu.empty
     case code of
-        ExitSuccess -> pure out
-        ExitFailure _ -> die (unwords (cmd : args) ++ " failed:\n" ++ err)
+        Tu.ExitSuccess -> pure out
+        Tu.ExitFailure _ -> die (T.unwords (cmd : args) <> " failed:\n" <> err)
 
-rootsExpr :: String -> String
+-- | Store basenames of the derivations among a @nix-store --query@ listing.
+drvNames :: Text -> Set.Set Text
+drvNames out = Set.fromList (map (T.takeWhileEnd (/= '/')) (filter (".drv" `T.isSuffixOf`) (T.lines out)))
+
+rootsExpr :: Text -> Text
 rootsExpr flakeRef =
-    unwords
+    T.unwords
         [ "let"
-        , "flake = builtins.getFlake " ++ show flakeRef ++ ";"
+        , "flake = builtins.getFlake " <> Tu.repr flakeRef <> ";"
         , "system = builtins.currentSystem;"
         , "try = value: let result = builtins.tryEval value; in if result.success then result.value else null;"
         , "drvPaths = builtins.mapAttrs (_: drv: try drv.drvPath);"
@@ -62,33 +71,31 @@ rootsExpr flakeRef =
         , "}"
         ]
 
-evalRoots :: String -> IO Roots
+evalRoots :: Text -> IO Roots
 evalRoots flakeRef = do
     out <- capture "nix" ["eval", "--impure", "--json", "--expr", rootsExpr flakeRef]
-    grouped <- either die pure (eitherDecode (BL.pack out)) :: IO (Map.Map String Roots)
+    grouped <- either Exit.die pure (eitherDecodeStrictText out) :: IO (Map.Map Text Roots)
     pure $
         Map.fromList
-            [ (kind ++ ":" ++ name, drv)
+            [ (kind <> ":" <> name, drv)
             | (kind, roots) <- Map.toList grouped
             , (name, drv) <- Map.toList roots
             ]
 
 -- | Every derivation in the build closure of the given ones, by store basename.
-drvClosure :: [FilePath] -> IO (Set.Set FilePath)
+drvClosure :: [Text] -> IO (Set.Set Text)
 drvClosure [] = pure Set.empty
-drvClosure drvs = do
-    out <- capture "nix-store" ("--query" : "--requisites" : drvs)
-    pure (Set.fromList (map takeFileName (filter (".drv" `isSuffixOf`) (lines out))))
+drvClosure drvs = drvNames <$> capture "nix-store" ("--query" : "--requisites" : drvs)
 
 -- | Direct input derivations of each given derivation, by store basename.
-inputDrvs :: [FilePath] -> IO (Map.Map FilePath (Set.Set FilePath))
+inputDrvs :: [Text] -> IO (Map.Map Text (Set.Set Text))
 inputDrvs drvs =
     Map.fromList <$> traverse references drvs
   where
     -- one query per derivation: a single call would merge their references
     references drv = do
-        out <- capture "nix-store" ["--query", "--references", "/nix/store/" ++ drv]
-        pure (drv, Set.fromList (map takeFileName (filter (".drv" `isSuffixOf`) (lines out))))
+        out <- capture "nix-store" ["--query", "--references", "/nix/store/" <> drv]
+        pure (drv, drvNames out)
 
 main :: IO ()
 main = do
@@ -99,15 +106,15 @@ main = do
                 (Opt.progDesc "Build only the derivations where a change to this flake first takes effect")
             )
     -- any jj command snapshots the working copy, which is what makes new files visible to nix
-    repo <- filter (/= '\n') <$> capture "jj" ["root"]
-    baseCommits <- lines <$> capture "jj" ["log", "--no-graph", "-r", baseRevset opts, "-T", "commit_id ++ \"\\n\""]
+    repo <- T.filter (/= '\n') <$> capture "jj" ["root"]
+    baseCommits <- T.lines <$> capture "jj" ["log", "--no-graph", "-r", baseRevset opts, "-T", "commit_id ++ \"\\n\""]
     baseCommit <- case baseCommits of
         [commit] -> pure commit
-        _ -> die ("--base must resolve to exactly one revision, got " ++ show (length baseCommits))
-    let workingRef = "git+file://" ++ repo
-        baseRef = workingRef ++ "?rev=" ++ baseCommit
+        _ -> die ("--base must resolve to exactly one revision, got " <> Tu.repr (length baseCommits))
+    let workingRef = "git+file://" <> repo
+        baseRef = workingRef <> "?rev=" <> baseCommit
 
-    putStrLn ("comparing working copy against " ++ take 12 baseCommit)
+    T.putStrLn ("comparing working copy against " <> T.take 12 baseCommit)
     (baseRoots, workingRoots) <- concurrently (evalRoots baseRef) (evalRoots workingRef)
 
     let (broken, evaluated) = Map.mapEither (maybe (Left ()) Right) workingRoots
@@ -116,12 +123,12 @@ main = do
         (stillBroken, newlyBroken) = Map.partitionWithKey (\root () -> Map.lookup root baseRoots == Just Nothing) broken
         changedRoots = Map.differenceWith (\new old -> if new == old then Nothing else Just new) evaluated evaluatedBase
     unless (Map.null stillBroken) $
-        putStrLn ("skipping roots that do not evaluate at the base either: " ++ unwords (Map.keys stillBroken))
+        T.putStrLn ("skipping roots that do not evaluate at the base either: " <> T.unwords (Map.keys stillBroken))
     unless (Map.null newlyBroken) $
-        die ("no longer evaluates: " ++ unwords (Map.keys newlyBroken))
+        die ("no longer evaluates: " <> T.unwords (Map.keys newlyBroken))
     when (Map.null changedRoots) $ do
-        putStrLn "no host, check or package derivation changed"
-        exitSuccess
+        T.putStrLn "no host, check or package derivation changed"
+        Exit.exitSuccess
 
     baseClosure <- drvClosure (Map.elems evaluatedBase)
     workingClosure <- drvClosure (Map.elems changedRoots)
@@ -133,10 +140,10 @@ main = do
             , Set.null (Map.findWithDefault Set.empty drv inputs `Set.intersection` changed)
             ]
 
-    putStrLn ("changed roots: " ++ unwords (Map.keys changedRoots))
-    putStrLn (show (Set.size changed) ++ " derivations changed; " ++ show (length origins) ++ " have no changed input:")
-    for_ origins $ \drv -> putStrLn ("  " ++ drop 33 drv)
+    T.putStrLn ("changed roots: " <> T.unwords (Map.keys changedRoots))
+    T.putStrLn (Tu.repr (Set.size changed) <> " derivations changed; " <> Tu.repr (length origins) <> " have no changed input:")
+    for_ origins $ \drv -> T.putStrLn ("  " <> T.drop 33 drv)
 
     unless (dryRun opts) $ do
-        code <- rawSystem "nix" ("build" : "--no-link" : "--keep-going" : map (\drv -> "/nix/store/" ++ drv ++ "^*") origins)
-        exitWith code
+        code <- Tu.proc "nix" ("build" : "--no-link" : "--keep-going" : map (\drv -> "/nix/store/" <> drv <> "^*") origins) Tu.empty
+        Exit.exitWith code

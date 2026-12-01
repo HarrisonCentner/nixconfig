@@ -13,7 +13,64 @@ let
     };
   };
 
+  requireExtension = extension: {
+    language = "haskell";
+    message = "Add `{-# LANGUAGE ${extension} #-}`; every Haskell program enables it.";
+    rule = {
+      kind = "header";
+      not.inside = {
+        kind = "haskell";
+        stopBy = "end";
+        has = {
+          kind = "pragma";
+          regex = "LANGUAGE[^#]*\\b${extension}\\b";
+          stopBy = "end";
+        };
+      };
+    };
+  };
+
   rules = {
+    haskell-strict-data = requireExtension "StrictData";
+    haskell-import-qualified-post = requireExtension "ImportQualifiedPost";
+
+    haskell-postpositive-qualified = {
+      language = "haskell";
+      message = "Write `import M qualified as X`, not `import qualified M as X`.";
+      rule = {
+        kind = "import";
+        regex = "^import\\s+qualified\\b";
+      };
+    };
+
+    haskell-export-main = {
+      language = "haskell";
+      message = "Write `module Main (main) where`; with only `main` exported, GHC rejects dead code.";
+      rule = {
+        kind = "header";
+        not.regex = "^module\\s+Main\\s*\\(\\s*main\\s*\\)\\s*where";
+      };
+    };
+
+    haskell-no-shebang = {
+      language = "haskell";
+      message = "Drop the shebang; scripts are compiled through `haskellScripts`, never run with runghc.";
+      rule = {
+        kind = "cpp";
+        regex = "^#!";
+      };
+    };
+
+    haskell-parse-args = {
+      language = "haskell";
+      message = "Parse arguments with optparse-applicative (`Opt.execParser`), not `getArgs`.";
+      rule = {
+        kind = "variable";
+        regex = "^getArgs$";
+      };
+      ignores = [ "**/modules/shell/ai/agent-jail.hs" ];
+    };
+
     with-list-items = withListItems "$NS";
     with-list-items-pkgs = withListItems "pkgs.$SET";
     with-list-items-modules = withListItems "config.flake.modules.$CLASS";
@@ -122,6 +179,8 @@ in
       ) rules;
     in
     {
+      lint.astGrepRules = ruleFiles;
+
       checks.ast-grep = pkgs.runCommand "ast-grep-check" { nativeBuildInputs = [ pkgs.ast-grep ]; } ''
         ${lib.concatMapStringsSep "\n" (file: "ast-grep scan --rule ${file} ${inputs.self}") ruleFiles}
         touch $out

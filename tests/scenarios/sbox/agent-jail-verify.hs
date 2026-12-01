@@ -1,17 +1,17 @@
-#!/usr/bin/env runghc
 {-# LANGUAGE ImportQualifiedPost #-}
 {-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE StrictData #-}
 
 {- | In-jail assertions for the agent-jail NixOS test.
 Usage: @agent-jail-verify {isolated|blocked|worktree}@.
 -}
-module Main where
+module Main (main) where
 
-import Control.Monad (unless, when)
+import Control.Monad (join, unless, when)
 import Data.List (isSuffixOf)
 import Data.Text qualified as T
+import Options.Applicative qualified as Opt
 import System.Directory (doesPathExist, removeFile)
-import System.Environment (getArgs)
 import System.Exit (ExitCode (ExitFailure, ExitSuccess), die)
 import Turtle qualified as Tu
 
@@ -108,11 +108,20 @@ verifyWorktree = do
                     , T.unpack out
                     ]
 
+scenarioParser :: Opt.Parser (IO ())
+scenarioParser =
+    Opt.hsubparser $
+        mconcat
+            [ Opt.command "isolated" (Opt.info (pure verifyIsolated) (Opt.progDesc "Default network isolation"))
+            , Opt.command "blocked" (Opt.info (pure verifyBlocked) (Opt.progDesc "Network blocked"))
+            , Opt.command "worktree" (Opt.info (pure verifyWorktree) (Opt.progDesc "Run from a git worktree"))
+            ]
+
 main :: IO ()
-main = do
-    args <- getArgs
-    case args of
-        ["isolated"] -> verifyIsolated
-        ["blocked"] -> verifyBlocked
-        ["worktree"] -> verifyWorktree
-        _ -> die "usage: agent-jail-verify {isolated|blocked|worktree}"
+main =
+    join $
+        Opt.execParser
+            ( Opt.info
+                (scenarioParser Opt.<**> Opt.helper)
+                (Opt.progDesc "In-jail assertions for the agent-jail NixOS test")
+            )

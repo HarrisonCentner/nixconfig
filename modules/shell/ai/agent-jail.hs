@@ -1,4 +1,3 @@
-#!/usr/bin/env runghc
 {-# LANGUAGE ImportQualifiedPost #-}
 {-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedStrings #-}
@@ -18,7 +17,7 @@ Anything else is appended to the inner program command (after the
 When invoked inside a linked git worktree, the main repo's common @.git@
 directory is bind-mounted so the worktree stays usable.
 -}
-module Main where
+module Main (main) where
 
 import Control.Applicative ((<|>))
 import Data.Char (isAlphaNum, isHexDigit)

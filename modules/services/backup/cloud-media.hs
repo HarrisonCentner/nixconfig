@@ -1,4 +1,3 @@
-#!/usr/bin/env runghc
 {-# LANGUAGE ImportQualifiedPost #-}
 {-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedStrings #-}
@@ -18,7 +17,7 @@ back to its original hash rather than only that the bytes arrived.
 Configuration arrives via @CLOUD_MEDIA_*@ (see 'loadConfig'), set by the
 nix wrapper.
 -}
-module Main where
+module Main (main) where
 
 import Control.Monad (forM_, unless)
 import Data.List (nub)

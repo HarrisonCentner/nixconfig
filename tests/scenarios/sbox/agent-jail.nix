@@ -15,6 +15,7 @@ in
       hp: with hp; [
         turtle
         directory
+        optparse-applicative
       ];
   };
 

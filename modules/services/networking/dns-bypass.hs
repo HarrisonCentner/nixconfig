@@ -1,4 +1,3 @@
-#!/usr/bin/env runghc
 {-# LANGUAGE ImportQualifiedPost #-}
 {-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedStrings #-}
@@ -9,7 +8,7 @@
 @dns-bypass.service@ runs @apply@ on start and @revert@ on stop, so the
 bypass ends with the unit's timer, on @dns-bypass off@, or at reboot.
 -}
-module Main where
+module Main (main) where
 
 import Control.Applicative ((<|>))
 import Control.Monad (join, unless, when)

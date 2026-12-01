@@ -5,10 +5,9 @@
       hp: with hp; [
         aeson
         async
-        bytestring
         containers
-        filepath
-        process
+        text
+        turtle
       ];
   };
 }

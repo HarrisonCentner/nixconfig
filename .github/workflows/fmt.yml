@@ -25,4 +25,7 @@ jobs:
           purge-last-accessed: 604800
 
       - run: nix fmt
-      - run: git diff --exit-code
+
+      # nix fmt also fails on lint findings; still report what it reformatted
+      - if: success() || failure()
+        run: nix run .#lint-annotate -- fmt-diff

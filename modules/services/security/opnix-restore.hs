@@ -1,4 +1,3 @@
-#!/usr/bin/env runghc
 {-# LANGUAGE DeriveGeneric #-}
 {-# LANGUAGE ImportQualifiedPost #-}
 {-# LANGUAGE LambdaCase #-}
@@ -22,7 +21,7 @@ caller's session. Reads the manifest at @$OPNIX_RESTORE_MANIFEST@
 config) and overwrites every secret with the freshly resolved value.
 Ends by printing the systemd units worth restarting.
 -}
-module Main where
+module Main (main) where
 
 import Control.Exception (bracket)
 import Control.Monad (when)

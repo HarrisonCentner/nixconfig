@@ -1,4 +1,3 @@
-#!/usr/bin/env runghc
 {-# LANGUAGE DeriveGeneric #-}
 {-# LANGUAGE ImportQualifiedPost #-}
 {-# LANGUAGE LambdaCase #-}
@@ -19,7 +18,7 @@ datapath. A resolver only counts as a leak when it is neither Mullvad
 nor Cloudflare: Cloudflare is expected (blocky upstreams, and the
 onion endpoint is Cloudflare's DoH hidden service).
 -}
-module Main where
+module Main (main) where
 
 import Control.Applicative ((<|>))
 import Control.Concurrent (threadDelay)
