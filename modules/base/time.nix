@@ -4,6 +4,7 @@
     let
       timeZones = {
         "New York" = "America/New_York";
+        "Helsinki" = "Europe/Helsinki";
         "Stockholm" = "Europe/Stockholm";
       };
     in
