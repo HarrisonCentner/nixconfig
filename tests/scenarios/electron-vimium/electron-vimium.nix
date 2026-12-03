@@ -53,9 +53,8 @@
               touch $out
             '';
       }
-      # Not a check: VM tests run only in CI (.github/workflows/ci-tests.yml).
       (lib.mkIf (system == "x86_64-linux") {
-        legacyPackages.ciTests.electron-vimium = pkgs.testers.runNixOSTest {
+        checks.electron-vimium = pkgs.testers.runNixOSTest {
           name = "electron-vimium";
 
           nodes.machine = {

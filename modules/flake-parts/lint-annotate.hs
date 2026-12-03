@@ -63,7 +63,7 @@ instance FromJSON AstGrepMatch where
 
 astGrep :: Text -> IO [Finding]
 astGrep rule =
-    runLinter "ast-grep" ["scan", "--rule", rule, "--json=stream", "."] $ \out ->
+    runLinter "ast-grep" ["scan", "--rule", rule, "--json=stream", ".", ".github"] $ \out ->
         forM (filter (not . T.null) (T.lines out)) $ \l -> do
             AstGrepMatch finding <- eitherDecodeStrictText l
             pure finding

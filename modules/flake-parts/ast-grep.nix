@@ -2,6 +2,8 @@
 let
   identifier = "^[A-Za-z_][A-Za-z0-9_'-]*$";
 
+  nixInstallUrl = "https://releases.nixos.org/nix/nix-${inputs.nixpkgs.legacyPackages.x86_64-linux.nix.version}/install";
+
   # a pattern cannot compare namespaces of arbitrary depth, so each rule
   # fixes the shape of one
   withListItems = namespace: {
@@ -155,6 +157,38 @@ let
         regex = "^(permittedInsecurePackages|allowInsecurePredicate)$";
       };
     };
+
+    vm-tests-are-checks = {
+      message = "Bind the VM test under `checks`; other outputs are skipped by `nix flake check` and `verify`.";
+      rule = {
+        kind = "identifier";
+        regex = "^(runNixOSTest|nixosTest)$";
+        not.inside = {
+          kind = "binding";
+          stopBy = "end";
+          has = {
+            field = "attrpath";
+            regex = "^checks(\\.|$)";
+          };
+        };
+      };
+    };
+
+    ci-nix-matches-flake = {
+      language = "yaml";
+      message = "Add `with: { install_url: ${nixInstallUrl} }` so CI runs the Nix that flake.lock pins.";
+      rule = {
+        kind = "block_mapping";
+        has = {
+          kind = "block_mapping_pair";
+          regex = "^uses:\\s*cachix/install-nix-action@";
+        };
+        not.has = {
+          kind = "block_mapping_pair";
+          regex = "^with:[\\s\\S]*install_url:\\s*${lib.escapeRegex nixInstallUrl}(\\s|$)";
+        };
+      };
+    };
   };
 in
 {
@@ -182,7 +216,9 @@ in
       lint.astGrepRules = ruleFiles;
 
       checks.ast-grep = pkgs.runCommand "ast-grep-check" { nativeBuildInputs = [ pkgs.ast-grep ]; } ''
-        ${lib.concatMapStringsSep "\n" (file: "ast-grep scan --rule ${file} ${inputs.self}") ruleFiles}
+        ${lib.concatMapStringsSep "\n" (
+          file: "ast-grep scan --rule ${file} ${inputs.self} ${inputs.self}/.github"
+        ) ruleFiles}
         touch $out
       '';
 

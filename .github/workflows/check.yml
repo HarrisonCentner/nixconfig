@@ -14,7 +14,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: cachix/install-nix-action@v30
+      - uses: cachix/install-nix-action@v32
+        with:
+          install_url: https://releases.nixos.org/nix/nix-2.35.6/install
 
       - uses: nix-community/cache-nix-action@v7
         with:
@@ -34,7 +36,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: cachix/install-nix-action@v30
+      - uses: cachix/install-nix-action@v32
+        with:
+          install_url: https://releases.nixos.org/nix/nix-2.35.6/install
 
       - uses: nix-community/cache-nix-action@v7
         with:
