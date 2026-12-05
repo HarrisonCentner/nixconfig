@@ -4,6 +4,12 @@
     {
       wayland.windowManager.niri.settings.binds = {
         "Mod+Return".spawn = "ghostty";
+        "Mod+Shift+Return".spawn = [
+          "ghostty"
+          "-e"
+          "tmux"
+          "new-session"
+        ];
         "Mod+Slash".spawn = [
           "noctalia"
           "msg"
