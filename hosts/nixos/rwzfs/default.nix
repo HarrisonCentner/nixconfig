@@ -41,7 +41,7 @@
       ]
       ++ [
         {
-          location.address = "Helsinki";
+          location.address = "Munich";
 
           home-manager.users.hcentner = {
             imports = with config.flake.modules.homeManager; [
