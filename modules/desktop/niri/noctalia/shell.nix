@@ -296,7 +296,7 @@
             brightness.show_label = false;
 
             workspaces = {
-              label_source = "id";
+              label_source = "name";
               hide_when_empty = false;
               labels_only_when_occupied = true;
             };
