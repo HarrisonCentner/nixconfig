@@ -5,6 +5,7 @@
       home.packages = lib.optionals pkgs.stdenv.hostPlatform.isLinux (
         with pkgs;
         [
+          btdu
           e2fsprogs
           nftables
           parted

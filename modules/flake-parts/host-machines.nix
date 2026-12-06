@@ -50,7 +50,7 @@ in
           home-manager = {
             extraSpecialArgs = lib.mkMerge [
               specialArgs
-              { claude-code = inputs.claude-code.packages."x86_64-linux".claude-code; }
+              { claude-code = inputs.llm-agents.packages."x86_64-linux".claude-code; }
             ];
             sharedModules = [
               inputs.sbox.homeManagerModules.sbox
