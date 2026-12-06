@@ -74,6 +74,7 @@
               messaging
               movies
               notes
+              obs
               office
               password-manager
               photography
