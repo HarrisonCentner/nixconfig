@@ -24,6 +24,7 @@
         hcentner
 
         # Apps
+        browser
         library
         password-manager
 

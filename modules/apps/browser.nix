@@ -1,5 +1,48 @@
 { blockOutFromScreencast, ... }:
 {
+  flake.modules.nixos.browser =
+    { lib, ... }:
+    let
+      webStore = "https://clients2.google.com/service/update2/crx";
+      extensions = {
+        claude = {
+          id = "fcoeoabgfenejglbffodgkkbkcdhcgfn";
+          updateUrl = webStore;
+        };
+        onepassword = {
+          id = "aeblfdkhhhdcdjpifhhbdiojplfjncoa";
+          updateUrl = webStore;
+        };
+        vimium = {
+          id = "dbepggeogbaibhgnhhndojpepiihcmeb";
+          updateUrl = webStore;
+        };
+        ublock-origin = {
+          id = "fkgkibajhfbepljeaefdnfnegdcjomkh";
+          updateUrl = "https://cdn.jsdelivr.net/gh/gorhill/uBlock@master/dist/chromium/update.xml";
+        };
+        chromium-web-store = {
+          id = "ocaahdebbfolfmndjeplogmgcagdmblk";
+          updateUrl = "https://raw.githubusercontent.com/NeverDecaf/chromium-web-store/master/updates.xml";
+        };
+      };
+    in
+    {
+      programs.chromium = {
+        enable = true;
+        extensions = lib.mapAttrsToList (_: e: "${e.id};${e.updateUrl}") extensions;
+        defaultSearchProviderEnabled = true;
+        defaultSearchProviderSearchURL = "https://duckduckgo.com/?q={searchTerms}";
+        defaultSearchProviderSuggestURL = "https://duckduckgo.com/ac/?q={searchTerms}&type=list";
+        extraOpts = {
+          DefaultSearchProviderName = "DuckDuckGo";
+          RestoreOnStartup = 1;
+          BrowserThemeColor = "#87BA81";
+          ExtensionSettings.${extensions.onepassword.id}.toolbar_pin = "force_pinned";
+        };
+      };
+    };
+
   flake.modules.homeManager.browser =
     { pkgs, lib, ... }:
     let
