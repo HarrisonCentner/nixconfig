@@ -5,7 +5,13 @@
 }:
 {
   flake.modules.homeManager.noctalia-shell =
-    { osConfig, ... }:
+    {
+      config,
+      lib,
+      osConfig,
+      pkgs,
+      ...
+    }:
     let
       timeFormat = "%-I:%M %p";
       dateFormat = "%a, %b %d";
@@ -13,6 +19,18 @@
     in
     {
       imports = [ inputs.noctalia.homeModules.default ];
+
+      home.extraDependencies = [
+        (pkgs.runCommand "noctalia-config-lint" { } ''
+          ${lib.getExe config.programs.noctalia.package} config validate \
+            ${config.xdg.configFile."noctalia/config.toml".source} 2>&1 | tee log
+          if grep -q WARN log; then
+            echo "noctalia config has warnings; fix the settings above in modules/desktop/niri/noctalia/shell.nix" >&2
+            exit 1
+          fi
+          touch $out
+        '')
+      ];
 
       programs.noctalia = {
         enable = true;
@@ -145,6 +163,8 @@
 
           calendar = {
             enabled = true;
+            event_date_format = "%A, %B %e";
+            event_time_format = timeFormat;
             account.radicale = {
               type = "caldav";
               name = "Calendar";
@@ -184,8 +204,6 @@
             calendar = {
               show_events_card = true;
               show_week_numbers = true;
-              event_date_format = "%A, %B %e";
-              event_time_format = timeFormat;
             };
             shortcuts = [
               { type = "wifi"; }
@@ -237,19 +255,19 @@
             cpu_usage = {
               type = "sysmon";
               stat = "cpu_usage";
-              display = "text";
+              visualization = "none";
               font_family = "monospace";
             };
             cpu_temp = {
               type = "sysmon";
               stat = "cpu_temp";
-              display = "text";
+              visualization = "none";
               font_family = "monospace";
             };
             ram = {
               type = "sysmon";
               stat = "ram_used";
-              display = "text";
+              visualization = "none";
               font_family = "monospace";
             };
 
@@ -278,7 +296,7 @@
             brightness.show_label = false;
 
             workspaces = {
-              display = "id";
+              label_source = "id";
               hide_when_empty = false;
               labels_only_when_occupied = true;
             };

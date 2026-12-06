@@ -71,6 +71,16 @@
         "Mod+Shift+8".move-column-to-workspace = 8;
         "Mod+Shift+9".move-column-to-workspace = 9;
 
+        # Monitors
+        "Mod+Alt+H".focus-monitor-left = { };
+        "Mod+Alt+L".focus-monitor-right = { };
+        "Mod+Alt+K".focus-monitor-up = { };
+        "Mod+Alt+J".focus-monitor-down = { };
+        "Mod+Shift+Alt+H".move-column-to-monitor-left = { };
+        "Mod+Shift+Alt+L".move-column-to-monitor-right = { };
+        "Mod+Shift+Alt+K".move-column-to-monitor-up = { };
+        "Mod+Shift+Alt+J".move-column-to-monitor-down = { };
+
         # Column consume/expel
         "Mod+BracketLeft".consume-or-expel-window-left = { };
         "Mod+BracketRight".consume-or-expel-window-right = { };
