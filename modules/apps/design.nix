@@ -12,7 +12,7 @@
           src = pkgs.fetchurl {
             name = "${pname}-${version}-x86_64.AppImage";
             url = "https://download.paper.design/linux/appImage/x64";
-            hash = "sha256-YKZUYnYHCJ8ARLLPjEY20bAZ2Qdx0PrsrteDdLJa4Es=";
+            hash = "sha256-310GjeGf1s0ZLbnBHg5KMlN49JilRkS6+ESTN52y9qU=";
           };
         };
         asar = "resources/app.asar";
