@@ -1,3 +1,4 @@
+{ blockOutFromScreencast, ... }:
 {
   flake.modules.nixos.security = {
     services.opensnitch = {
@@ -41,6 +42,8 @@
     {
       services.opensnitch-ui.enable = true;
       home.packages = [ pkgs.opensnitch-ui ];
+
+      wayland.windowManager.niri.settings._children = blockOutFromScreencast [ "(?i)^opensnitch_ui$" ];
 
       # the UI rewrites settings.conf, so seed it once instead of linking it
       home.activation.opensnitchUiDefaults = lib.hm.dag.entryAfter [ "writeBoundary" ] ''

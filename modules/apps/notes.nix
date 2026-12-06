@@ -10,7 +10,9 @@
         };
       };
 
-      wayland.windowManager.niri.settings._children = blockOutFromScreencast [ "(?i)^obsidian$" ];
+      wayland.windowManager.niri.settings._children = blockOutFromScreencast [
+        "^md\\.obsidian\\.Obsidian$"
+      ];
 
       ephemeralRoot.persist.directories = [
         ".config/obsidian"

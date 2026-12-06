@@ -13,7 +13,9 @@
   };
 
   flake.modules.homeManager.password-manager = _: {
-    wayland.windowManager.niri.settings._children = blockOutFromScreencast [ "(?i)^1password$" ];
+    wayland.windowManager.niri.settings._children = blockOutFromScreencast [
+      "^com\\.onepassword\\.OnePassword$"
+    ];
 
     ephemeralRoot.persist.directories = [
       ".config/1Password"

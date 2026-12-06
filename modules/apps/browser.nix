@@ -56,7 +56,7 @@
 
         # chromium derives native Wayland app IDs from the URL and profile;
         # matching the desktop filename gives deterministic icon association
-        "chrome-login.tailscale.com__-Default" = {
+        "chrome-login.tailscale.com__admin_machines-Default" = {
           name = "Tailscale";
           genericName = "Tailscale Admin Console";
           exec = lib.getExe tailscale-ui;
@@ -77,10 +77,23 @@
       };
 
       # keep private application windows out of screencasts
-      wayland.windowManager.niri.settings._children = blockOutFromScreencast [
-        "^chrome-mail\\.proton\\.me__-Default$"
-        "^chrome-login\\.tailscale\\.com__-Default$"
-      ];
+      wayland.windowManager.niri.settings._children =
+        blockOutFromScreencast [
+          "^chrome-login\\.tailscale\\.com__admin_machines-Default$"
+        ]
+        ++ [
+          {
+            window-rule._children = [
+              {
+                match._props = {
+                  app-id = "^chromium-browser$";
+                  title = "Syncthing - Chromium$";
+                };
+              }
+              { block-out-from = "screencast"; }
+            ];
+          }
+        ];
 
       ephemeralRoot.persist.directories = [
         ".config/chromium"

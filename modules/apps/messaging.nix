@@ -128,7 +128,9 @@
 
       wayland.windowManager.niri.settings._children = blockOutFromScreencast [
         "(?i)^altus$"
+        "(?i)^proton-mail$"
         "(?i)^signal$"
+        "(?i)^slack$"
         "(?i)^vesktop$"
       ];
 
