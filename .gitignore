@@ -6,4 +6,5 @@ scripts
 docs
 .direnv
 .envrc
+.wrangler
 machine-specs.md

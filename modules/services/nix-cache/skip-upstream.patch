@@ -1,0 +1,186 @@
+diff --color -ruN a/client/upload.go b/client/upload.go
+--- a/client/upload.go	2026-11-20 05:44:12.000000000 -0500
++++ b/client/upload.go	2026-12-24 10:50:40.762385447 -0500
+@@ -10,6 +10,7 @@
+ 	"net/http"
+ 	"os"
+ 	"path/filepath"
++	"slices"
+ 	"strings"
+ 	"time"
+ 
+@@ -138,6 +139,11 @@
+ 		var references []string
+ 
+ 		for _, ref := range pathInfo.References {
++			// The server refuses a push that refers to an object it lacks.
++			if _, ok := pathInfos[ref]; !ok {
++				continue
++			}
++
+ 			refHash, err := GetStorePathHash(ref)
+ 			if err != nil {
+ 				return nil, fmt.Errorf("getting reference hash: %w", err)
+@@ -244,6 +250,33 @@
+ 	}, nil
+ }
+ 
++// upstreamKeyName signs the paths that are not worth storing twice.
++const upstreamKeyName = "cache.nixos.org-1"
++
++// filterUpstreamPaths drops the paths signed by upstreamKeyName.
++func filterUpstreamPaths(topLevelPaths []string, pathInfos map[string]*PathInfo) ([]string, map[string]*PathInfo) {
++	kept := make(map[string]*PathInfo, len(pathInfos))
++
++	for path, info := range pathInfos {
++		signed := slices.ContainsFunc(info.Signatures, func(signature string) bool {
++			return strings.HasPrefix(signature, upstreamKeyName+":")
++		})
++		if !signed {
++			kept[path] = info
++		}
++	}
++
++	roots := make([]string, 0, len(topLevelPaths))
++
++	for _, path := range topLevelPaths {
++		if _, ok := kept[path]; ok {
++			roots = append(roots, path)
++		}
++	}
++
++	return roots, kept
++}
++
+ // computeClosureMembership returns, for each top-level path, the set of store
+ // paths reachable from it via references.
+ func computeClosureMembership(topLevelPaths []string, pathInfos map[string]*PathInfo) map[string]map[string]bool {
+@@ -619,6 +652,13 @@
+ 		closurePaths = append(closurePaths, storePath)
+ 	}
+ 
++	resolvedPaths, pathInfos = filterUpstreamPaths(resolvedPaths, pathInfos)
++	if len(resolvedPaths) == 0 {
++		slog.Info("All paths are signed by "+upstreamKeyName+", nothing to upload")
++
++		return closurePaths, report(), nil
++	}
++
+ 	// Skip closures containing paths larger than the server's max NAR size.
+ 	var maxNarSize uint64
+ 
+diff --color -ruN a/client/upstream_test.go b/client/upstream_test.go
+--- a/client/upstream_test.go	1969-12-31 19:00:00.000000000 -0500
++++ b/client/upstream_test.go	2026-12-24 10:48:52.221471671 -0500
+@@ -0,0 +1,111 @@
++package client
++
++import (
++	"encoding/json"
++	"slices"
++	"strings"
++	"testing"
++)
++
++const (
++	upstreamRoot  = "/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-root"
++	upstreamOwn   = "/nix/store/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-own"
++	upstreamGlibc = "/nix/store/cccccccccccccccccccccccccccccccc-glibc"
++)
++
++func upstreamPathInfo(t *testing.T, signature string, references ...string) *PathInfo {
++	t.Helper()
++
++	info := &PathInfo{NarSize: 1, References: references}
++	if signature != "" {
++		info.Signatures = []string{signature}
++	}
++
++	if err := json.Unmarshal([]byte(`"sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU="`), &info.NarHash); err != nil {
++		t.Fatal(err)
++	}
++
++	return info
++}
++
++func upstreamClosure(t *testing.T) map[string]*PathInfo {
++	t.Helper()
++
++	return map[string]*PathInfo{
++		upstreamRoot:  upstreamPathInfo(t, "", upstreamRoot, upstreamOwn, upstreamGlibc),
++		upstreamOwn:   upstreamPathInfo(t, "mine-1:x"),
++		upstreamGlibc: upstreamPathInfo(t, "cache.nixos.org-1:x"),
++	}
++}
++
++func TestUpstreamFilterDropsSigned(t *testing.T) {
++	t.Parallel()
++
++	roots, infos := filterUpstreamPaths([]string{upstreamRoot}, upstreamClosure(t))
++	if !slices.Equal(roots, []string{upstreamRoot}) {
++		t.Errorf("roots = %v", roots)
++	}
++
++	if len(infos) != 2 || infos[upstreamRoot] == nil || infos[upstreamOwn] == nil {
++		t.Errorf("infos = %v, want root and own", infos)
++	}
++}
++
++func TestUpstreamFilterKeyNameIsExact(t *testing.T) {
++	t.Parallel()
++
++	infos := map[string]*PathInfo{
++		upstreamRoot: upstreamPathInfo(t, "cache.nixos.org-10:x"),
++		upstreamOwn:  upstreamPathInfo(t, "my-cache.nixos.org-1:x"),
++	}
++
++	roots, kept := filterUpstreamPaths([]string{upstreamRoot, upstreamOwn}, infos)
++	if len(roots) != 2 || len(kept) != 2 {
++		t.Errorf("roots = %v, kept = %v, want both", roots, kept)
++	}
++}
++
++func TestUpstreamFilterAllUpstream(t *testing.T) {
++	t.Parallel()
++
++	infos := map[string]*PathInfo{upstreamGlibc: upstreamPathInfo(t, "cache.nixos.org-1:x")}
++
++	roots, kept := filterUpstreamPaths([]string{upstreamGlibc}, infos)
++	if len(roots) != 0 || len(kept) != 0 {
++		t.Errorf("roots = %v, kept = %v, want none", roots, kept)
++	}
++}
++
++func TestUpstreamFilterRefs(t *testing.T) {
++	t.Parallel()
++
++	roots, infos := filterUpstreamPaths([]string{upstreamRoot}, upstreamClosure(t))
++
++	result, err := PrepareClosures(t.Context(), roots, infos, nil)
++	if err != nil {
++		t.Fatal(err)
++	}
++
++	var refs []string
++
++	for _, object := range result.Closures[0].Objects {
++		if object.Key == strings.Repeat("a", 32)+".narinfo" {
++			refs = object.Refs
++		}
++	}
++
++	for char, want := range map[string]bool{"a": true, "b": true, "c": false} {
++		if got := slices.Contains(refs, strings.Repeat(char, 32)+".narinfo"); got != want {
++			t.Errorf("refs contain %s = %v, want %v: %v", char, got, want, refs)
++		}
++	}
++}
++
++func TestUpstreamFilterKeepsPathInfoReferences(t *testing.T) {
++	t.Parallel()
++
++	_, infos := filterUpstreamPaths([]string{upstreamRoot}, upstreamClosure(t))
++	if !slices.Contains(infos[upstreamRoot].References, upstreamGlibc) {
++		t.Errorf("references = %v, want glibc", infos[upstreamRoot].References)
++	}
++}

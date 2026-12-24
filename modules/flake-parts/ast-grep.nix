@@ -52,6 +52,8 @@ let
         kind = "header";
         not.regex = "^module\\s+Main\\s*\\(\\s*main\\s*\\)\\s*where";
       };
+      # shared by the wasm program and its native tests
+      ignores = [ "**/nix-cache/worker/Core.hs" ];
     };
 
     haskell-no-shebang = {
@@ -187,6 +189,16 @@ let
           kind = "block_mapping_pair";
           regex = "^with:[\\s\\S]*install_url:\\s*${lib.escapeRegex nixInstallUrl}(\\s|$)";
         };
+      };
+    };
+
+    actions-pinned-to-sha = {
+      language = "yaml";
+      message = "Pin the action to a full commit SHA and keep the version in a trailing comment.";
+      rule = {
+        kind = "block_mapping_pair";
+        regex = "^uses:\\s*";
+        not.regex = "^uses:\\s*(\\.\\/|[^\\s@]+@[0-9a-f]{40}(\\s|$))";
       };
     };
   };

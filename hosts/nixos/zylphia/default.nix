@@ -26,8 +26,11 @@
         password-manager
 
         # Services
+        b2-metrics
         immich
         kopia-backup
+        nix-cache-client
+        nix-cache-server
         secrets
         syncthing
         tailscale

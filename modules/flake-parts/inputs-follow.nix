@@ -2,8 +2,11 @@
 let
   lock = builtins.fromJSON (builtins.readFile (rootPath + "/flake.lock"));
 
-  # noctalia keeps its own nixpkgs so its cachix substitutes
-  ownNixpkgs = [ "noctalia" ];
+  # noctalia: its cachix substitutes; ghc-wasm-meta: toolchain shared with boybox
+  ownNixpkgs = [
+    "ghc-wasm-meta"
+    "noctalia"
+  ];
 
   strays = lib.attrNames (
     lib.filterAttrs (

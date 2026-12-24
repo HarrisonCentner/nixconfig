@@ -11,6 +11,9 @@ on:
 jobs:
   build:
     runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+      id-token: write
     strategy:
       fail-fast: false
       matrix:
@@ -36,23 +39,13 @@ jobs:
             os: ubuntu-latest
             attr: nixosConfigurations.installer.config.system.build.isoImage
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - uses: cachix/install-nix-action@v32
+      - id: nix
+        uses: ./.github/actions/nix
         with:
-          install_url: https://releases.nixos.org/nix/nix-2.35.6/install
-
-      - uses: nix-community/cache-nix-action@v7
-        with:
-          primary-key: nix-${{ runner.os }}-${{ matrix.host }}-${{ hashFiles('**/*.nix', 'flake.lock') }}
-          restore-prefixes-first-match: nix-${{ runner.os }}-${{ matrix.host }}-
-          gc-max-store-size-linux: 8G
-          gc-max-store-size-macos: 8G
-          purge: true
-          purge-prefixes: nix-${{ runner.os }}-${{ matrix.host }}-
-          purge-created: 0
-          purge-primary-key: never
-          purge-last-accessed: 604800
+          cache-password: ${{ secrets.NIX_CACHE_PASSWORD }}
+          push: ${{ github.ref == 'refs/heads/master' && matrix.host != 'installer' }}
 
       - run: nix build --print-build-logs .#${{ matrix.attr }}
 
@@ -60,10 +53,19 @@ jobs:
         run: nix shell --inputs-from . nixpkgs#dix -c dix snapshot result > closure-${{ matrix.host }}.json
 
       - if: matrix.closure
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: closure-${{ matrix.host }}
           path: closure-${{ matrix.host }}.json
+
+      - if: github.ref == 'refs/heads/master' && (matrix.host == 'rwzfs' || matrix.host == 'zylphia') && steps.nix.outputs.auth-token-script != ''
+        continue-on-error: true
+        run: |
+          /tmp/niks3-client/bin/niks3 push \
+            --server-url https://niks3.hcentner.dev \
+            --auth-token-script "${{ steps.nix.outputs.auth-token-script }}" \
+            --pin "${{ matrix.host }}" \
+            result
 
   closure-size:
     needs: build
@@ -74,26 +76,15 @@ jobs:
       contents: read
     steps:
       # the baseline search walks master's history
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
 
-      - uses: cachix/install-nix-action@v32
+      - uses: ./.github/actions/nix
         with:
-          install_url: https://releases.nixos.org/nix/nix-2.35.6/install
+          cache-password: ${{ secrets.NIX_CACHE_PASSWORD }}
 
-      - uses: nix-community/cache-nix-action@v7
-        with:
-          primary-key: nix-${{ runner.os }}-closure-size-${{ hashFiles('modules/flake-parts/closure-diff.*', 'flake.lock') }}
-          restore-prefixes-first-match: nix-${{ runner.os }}-closure-size-
-          gc-max-store-size-linux: 8G
-          purge: true
-          purge-prefixes: nix-${{ runner.os }}-closure-size-
-          purge-created: 0
-          purge-primary-key: never
-          purge-last-accessed: 604800
-
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: closure-*
           path: snapshots

@@ -90,6 +90,52 @@ in
           "--endpoint=${endpoint}"
           "--region=${region}"
         ];
+        # runs as ExecStopPost, so failed runs report too
+        pushMetrics =
+          operation:
+          lib.getExe (
+            pkgs.writeShellApplication {
+              name = "kopia-${operation}-metrics";
+              runtimeInputs = with pkgs; [
+                curl
+                jq
+                systemd
+                config.services.tailscale.package
+              ];
+              text = ''
+                ${
+                  if config.services.victoriametrics.enable then
+                    ''
+                      url=http://${config.services.victoriametrics.listenAddress}
+                    ''
+                  else
+                    ''
+                      url=https://victoriametrics.$(tailscale status --json | jq -er .MagicDNSSuffix)
+                    ''
+                }
+                now=$(date +%s)
+                started=$(systemctl show --timestamp=unix --property=ExecMainStartTimestamp --value kopia-${operation}.service)
+                started=''${started#@}
+                success=0
+                [ "$SERVICE_RESULT" = success ] && success=1
+
+                labels='{instance="${hostName}",operation="${operation}"}'
+                {
+                  echo "kopia_last_run_timestamp_seconds$labels $now"
+                  echo "kopia_last_run_success$labels $success"
+                  # empty when ExecStartPre failed
+                  if [ -n "$started" ]; then
+                    echo "kopia_last_run_duration_seconds$labels $((now - started))"
+                  fi
+                  if [ "$success" = 1 ]; then
+                    echo "kopia_last_success_timestamp_seconds$labels $now"
+                  fi
+                } | curl --fail --silent --show-error --max-time 15 \
+                  --retry 3 --retry-all-errors --retry-max-time 45 \
+                  --data-binary @- "$url/api/v1/import/prometheus"
+              '';
+            }
+          );
         initScript = lib.getExe (
           pkgs.writeShellApplication {
             name = "kopia-init";
@@ -226,6 +272,7 @@ in
                   ]
                   ++ ignoreSteps;
                   ExecStart = backupScript;
+                  ExecStopPost = "-${pushMetrics "backup"}";
                 }
               ];
             };
@@ -244,6 +291,7 @@ in
                 batch
                 {
                   ExecStart = kopiaExec "maintenance" "maintenance run --full";
+                  ExecStopPost = "-${pushMetrics "maintenance"}";
                 }
               ];
             };

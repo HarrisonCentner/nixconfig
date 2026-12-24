@@ -36,6 +36,7 @@
         microvm-host
         music
         calendar
+        nix-cache-client
         secrets
         syncthing
         tailscale

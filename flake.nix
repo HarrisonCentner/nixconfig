@@ -59,6 +59,13 @@
       url = "github:cynicsketch/nix-mineral";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # no follows and same rev as boybox, so they share one 5.7 GiB toolchain
+    ghc-wasm-meta.url = "github:haskell-wasm/ghc-wasm-meta/ce5f7dd003ad25c42dcbdb5d07ca2387ad0ddf93";
+    # only for its NixOS module and test helpers; the packages come from nixpkgs
+    niks3 = {
+      url = "github:Mic92/niks3/v1.19.0";
+      flake = false;
+    };
     sparkyfitness = {
       url = "github:CodeWithCJ/SparkyFitness/v1.11.0";
       inputs.nixpkgs.follows = "nixpkgs";
