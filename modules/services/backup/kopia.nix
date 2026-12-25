@@ -71,6 +71,13 @@ in
           MemoryHigh = "15%";
           MemoryMax = "25%";
           MemorySwapMax = "1G";
+          Restart = "on-failure";
+          RestartSec = "2min";
+        };
+        # ride out transient post-resume DNS/network races without looping forever
+        retryUnit = {
+          StartLimitIntervalSec = "15min";
+          StartLimitBurst = 3;
         };
         kopiaExec =
           name: args:
@@ -262,6 +269,7 @@ in
               ];
               wants = [ "network-online.target" ];
               requires = [ "kopia-init.service" ];
+              unitConfig = retryUnit;
               environment = kopiaEnv;
               serviceConfig = lib.mkMerge [
                 common
@@ -285,6 +293,7 @@ in
               ];
               wants = [ "network-online.target" ];
               requires = [ "kopia-init.service" ];
+              unitConfig = retryUnit;
               environment = kopiaEnv;
               serviceConfig = lib.mkMerge [
                 common
