@@ -36,6 +36,7 @@
         tailscale
         paperless
         node-exporter
+        perses
         victoriametrics
 
         ephemeral-root

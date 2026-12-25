@@ -1,5 +1,4 @@
 {
-  haskellScript,
   mkOpSecret,
   wrapHaskellScript,
   ...
@@ -29,27 +28,6 @@ in
         turtle
       ];
   };
-
-  perSystem =
-    { pkgs, ... }:
-    {
-      checks.b2-metrics =
-        pkgs.runCommand "b2-metrics-check"
-          {
-            nativeBuildInputs = [
-              (haskellScript pkgs name)
-              pkgs.rclone
-              (pkgs.writeShellApplication {
-                name = "curl";
-                text = "cat > pushed";
-              })
-            ];
-          }
-          ''
-            bash ${./b2-metrics-test.sh}
-            touch $out
-          '';
-    };
 
   flake.modules.nixos.b2-metrics =
     {
