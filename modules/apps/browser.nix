@@ -37,7 +37,6 @@
         extraOpts = {
           DefaultSearchProviderName = "DuckDuckGo";
           RestoreOnStartup = 1;
-          BrowserThemeColor = "#87BA81";
           ExtensionSettings.${extensions.onepassword.id}.toolbar_pin = "force_pinned";
         };
       };
