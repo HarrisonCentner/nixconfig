@@ -12,5 +12,6 @@ jobs:
       - uses: ./.github/actions/nix
         with:
           cache-password: ${{ secrets.NIX_CACHE_PASSWORD }}
+          iets: true
 
-      - run: nix build --print-build-logs .#nixosConfigurations.installer-mac.config.system.build.isoImage
+      - run: iets build -o result .#nixosConfigurations.installer-mac.config.system.build.isoImage

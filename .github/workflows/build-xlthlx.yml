@@ -16,5 +16,6 @@ jobs:
         with:
           cache-password: ${{ secrets.NIX_CACHE_PASSWORD }}
           push: ${{ github.ref == 'refs/heads/master' }}
+          iets: true
 
-      - run: nix build --print-build-logs .#nixosConfigurations.xlthlx.config.system.build.toplevel
+      - run: iets build -o result .#nixosConfigurations.xlthlx.config.system.build.toplevel

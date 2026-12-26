@@ -46,8 +46,9 @@ jobs:
         with:
           cache-password: ${{ secrets.NIX_CACHE_PASSWORD }}
           push: ${{ github.ref == 'refs/heads/master' && matrix.host != 'installer' }}
+          iets: true
 
-      - run: nix build --print-build-logs .#${{ matrix.attr }}
+      - run: iets build -o result .#${{ matrix.attr }}
 
       - if: matrix.closure
         run: nix shell --inputs-from . nixpkgs#dix -c dix snapshot result > closure-${{ matrix.host }}.json

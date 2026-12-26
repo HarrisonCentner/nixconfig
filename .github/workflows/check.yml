@@ -21,8 +21,9 @@ jobs:
         with:
           cache-password: ${{ secrets.NIX_CACHE_PASSWORD }}
           push: ${{ github.ref == 'refs/heads/master' }}
+          iets: true
 
-      - run: nix flake check --print-build-logs
+      - run: iets build .#checks.x86_64-linux
 
   lint:
     runs-on: ubuntu-latest

@@ -66,6 +66,10 @@
       url = "github:Mic92/niks3/v1.19.0";
       flake = false;
     };
+    iets = {
+      url = "github:numtide/iets";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     sparkyfitness = {
       url = "github:CodeWithCJ/SparkyFitness/v1.11.0";
       inputs.nixpkgs.follows = "nixpkgs";
