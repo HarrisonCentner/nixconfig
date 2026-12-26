@@ -8,7 +8,6 @@
 
         NixOS release: ${config.system.nixos.release}
         Nixpkgs revision: ${inputs.nixpkgs.rev}
-        nixconfig revision: ${inputs.self.rev or inputs.self.dirtyRev or "unknown"}
 
       '';
     };
