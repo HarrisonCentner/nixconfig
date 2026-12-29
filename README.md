@@ -1,6 +1,6 @@
 # NixConfig
  
-This is my public-facing nixconfig. My real config takes this repo as a flake input and combines with work + security configurations. 
+This is my public-facing nixconfig. My nixconfig takes this repo as a flake input and combines it with work + security configurations. 
 
 # Explanation
 
@@ -64,13 +64,8 @@ Secrets are fetched from 1Password with
 
 ### Chromium extensions
 
-ungoogled-chromium has no web store, so extensions are installed by hand:
-
-1. Download the latest release of [chromium-web-store](https://github.com/NeverDecaf/chromium-web-store).
-2. Install it as a `.crx` (you may need to download the `.tar` and unpack it).
-3. Open the Chrome Web Store and add extensions as usual.
-
-Extended instructions are [here](https://avoidthehack.com/manually-install-extensions-ungoogled-chromium).
+ungoogled-chromium has no web store, but extensions are installed deterministically with
+instructions adapted from [here](https://avoidthehack.com/manually-install-extensions-ungoogled-chromium).
 
 ## Inspiration
 
